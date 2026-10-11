@@ -1,0 +1,917 @@
+[
+  {
+    "id": "mha09-001",
+    "name": "Armored All Might",
+    "type": "character",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "001",
+    "symbols": [
+      "All",
+      "Earth",
+      "Good"
+    ],
+    "rarity": "uncommon",
+    "effect": "Enhance: Your attack gets +2 damage. If it has the Good symbol, it gets +1 speed and +1 damage.\n\nEnhance [Once per turn] Sacrifice 1 foundation: Draw 1 card. If you sacrificed an Armor card this way, draw 2 cards instead.\n\nResponse Commit: After you take damage, build 1 Armor foundation from your discard pile.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/001-preview.jpg",
+    "traits": [
+      "Pro Hero",
+      "Teacher"
+    ],
+    "vitality": 32,
+    "handSize": 6
+  },
+  {
+    "id": "mha09-002",
+    "name": "Izuku Midoriya, Deku",
+    "type": "character",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "002",
+    "symbols": [
+      "Air",
+      "All",
+      "Good",
+      "Life"
+    ],
+    "rarity": "uncommon",
+    "effect": "Your deck may include Vestige foundations regardless of symbol restrictions.\n\nEnhance [Tenacious]: This attack gets +2 or -2 speed. If you have 6 or more Vestige foundations, it gets +3 or -3 speed instead.\n\nResponse Commit: After you block with a foundation card, build it. Draw 1 card.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/002-preview.jpg",
+    "traits": [
+      "1-A"
+    ],
+    "vitality": 30,
+    "handSize": 6
+  },
+  {
+    "id": "mha09-003",
+    "name": "Heroic Conviction",
+    "type": "action",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "003",
+    "symbols": [
+      "Air",
+      "All",
+      "Good",
+      "Void"
+    ],
+    "rarity": "rare",
+    "effect": "This card does not count toward progressive difficulty.\n\nForm: If the next card you play is an attack, it gets +2 speed or +2 damage. If it deals damage, draw 1 card.\n\n Good Response Remove: After your rival plays a non-character ability that increases the damage of an attack, cancel it.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/003-preview.jpg",
+    "difficulty": 2,
+    "check": 5,
+    "block": 1
+  },
+  {
+    "id": "mha09-004",
+    "name": "Armored Car Hercules",
+    "type": "asset",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "004",
+    "symbols": [
+      "All",
+      "Earth",
+      "Good"
+    ],
+    "rarity": "ultra",
+    "effect": "Unique\n Enhance [Once per turn] Spend 1 momentum: Add 1 Armor card from your discard pile to your hand.\n\nResponse Commit: After 1 or more of your foundations are destroyed by a rival effect, build 1 Armor foundation from your discard pile.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/004-preview.jpg",
+    "traits": [
+      "Armor",
+      "Tech"
+    ],
+    "difficulty": 2,
+    "check": 5,
+    "block": 2
+  },
+  {
+    "id": "mha09-005",
+    "name": "1-A Configuration",
+    "type": "attack",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "005",
+    "symbols": [
+      "All",
+      "Fire",
+      "Good"
+    ],
+    "rarity": "rare",
+    "effect": "Blitz: If there are 2 or more Vestiges in your card pool, change this attack's zone. If there are 3 or more, it gains Frenzy. If there are 4 or more, it gains EX: 3 or Powerful: 4.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/005-preview.jpg",
+    "traits": [
+      "Armor",
+      "Fury",
+      "Tech",
+      "Vestige"
+    ],
+    "difficulty": 4,
+    "check": 3,
+    "block": 1,
+    "speed": 4,
+    "damage": 4
+  },
+  {
+    "id": "mha09-006",
+    "name": "All Might's Armored Punch",
+    "type": "attack",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "006",
+    "symbols": [
+      "Air",
+      "All",
+      "Good"
+    ],
+    "rarity": "uncommon",
+    "effect": "Blitz: This attack gets +X damage. X equals the number of differently named cards in your card pool.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/006-preview.jpg",
+    "traits": [
+      "Armor",
+      "Punch",
+      "Tech",
+      "Vestige"
+    ],
+    "difficulty": 4,
+    "check": 3,
+    "block": 2,
+    "speed": 4,
+    "damage": 3
+  },
+  {
+    "id": "mha09-007",
+    "name": "Armor Rush",
+    "type": "attack",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "007",
+    "symbols": [
+      "All",
+      "Good",
+      "Water"
+    ],
+    "rarity": "common",
+    "effect": "Stun: 1 - Tech - Vestige\n Response: After this attack deals damage, destroy 1 rival asset.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/007-preview.jpg",
+    "traits": [
+      "Armor",
+      "Charge"
+    ],
+    "difficulty": 5,
+    "check": 3,
+    "block": 2,
+    "speed": 3,
+    "damage": 5
+  },
+  {
+    "id": "mha09-008",
+    "name": "Blackchain",
+    "type": "attack",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "008",
+    "symbols": [
+      "All",
+      "Good",
+      "Order"
+    ],
+    "rarity": "common",
+    "effect": "Blitz: If your rival's character is committed, this attack gains Throw.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/008-preview.jpg",
+    "traits": [
+      "Vestige"
+    ],
+    "difficulty": 5,
+    "check": 3,
+    "block": 2,
+    "speed": 4,
+    "damage": 6
+  },
+  {
+    "id": "mha09-009",
+    "name": "Cellophane Sugarman Shoot Style Smash",
+    "type": "attack",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "009",
+    "symbols": [
+      "Air",
+      "All",
+      "Good"
+    ],
+    "rarity": "uncommon",
+    "effect": "Blitz: If you have less momentum than your rival, this attack gets +3 speed.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/009-preview.jpg",
+    "traits": [
+      "Armor",
+      "Kick",
+      "Tech",
+      "Vestige"
+    ],
+    "difficulty": 4,
+    "check": 3,
+    "block": 2,
+    "speed": 3,
+    "damage": 5
+  },
+  {
+    "id": "mha09-010",
+    "name": "Incoming Smash Kick",
+    "type": "attack",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "010",
+    "symbols": [
+      "All",
+      "Good",
+      "Life"
+    ],
+    "rarity": "uncommon",
+    "effect": "Response Discard 1 card: After you make a check to play this card, that check gets +2.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/010-preview.jpg",
+    "traits": [
+      "Kick",
+      "Vestige"
+    ],
+    "difficulty": 4,
+    "check": 3,
+    "block": 2,
+    "speed": 3,
+    "damage": 4
+  },
+  {
+    "id": "mha09-011",
+    "name": "Overdrive Uppercut",
+    "type": "attack",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "011",
+    "symbols": [
+      "Air",
+      "Good",
+      "Life"
+    ],
+    "rarity": "ultra",
+    "effect": "Powerful: 3 - Punch - Vestige\n If you play this card from anywhere other than your hand, it loses Powerful.\n\nResponse: After you play this attack, add 1 Vestige attack from your discard pile to your momentum.\n\nBlitz: This attack loses Powerful and gains Echo.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/011-preview.jpg",
+    "difficulty": 5,
+    "check": 3,
+    "block": 2,
+    "speed": 4,
+    "damage": 5
+  },
+  {
+    "id": "mha09-012",
+    "name": "Armored Pro Hero",
+    "type": "foundation",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "012",
+    "symbols": [
+      "All",
+      "Good",
+      "Life"
+    ],
+    "rarity": "uncommon",
+    "effect": "Response Commit: After you block with an Armor card, your rival's next attack gets -3 damage.\n\nEnhance [Once per turn, Tenacious] Spend 1 momentum: Ready this foundation.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/012-preview.jpg",
+    "traits": [
+      "Armor",
+      "Tech",
+      "Vestige"
+    ],
+    "difficulty": 2,
+    "check": 5,
+    "block": 2
+  },
+  {
+    "id": "mha09-013",
+    "name": "Battle Suit HUD",
+    "type": "foundation",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "013",
+    "symbols": [
+      "All",
+      "Good",
+      "Void"
+    ],
+    "rarity": "common",
+    "effect": "Enhance Flip: Reveal the top 2 cards of your deck. You may put all attacks revealed this way on the bottom of your deck.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/013-preview.jpg",
+    "traits": [
+      "Armor",
+      "Tech"
+    ],
+    "difficulty": 3,
+    "check": 5,
+    "block": 2
+  },
+  {
+    "id": "mha09-014",
+    "name": "Bomber Jet Ride",
+    "type": "foundation",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "014",
+    "symbols": [
+      "Air",
+      "All",
+      "Good"
+    ],
+    "rarity": "common",
+    "effect": "Enhance Flip: Clear 1 card played as a block from your card pool.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/014-preview.jpg",
+    "difficulty": 1,
+    "check": 5,
+    "block": 3
+  },
+  {
+    "id": "mha09-015",
+    "name": "Briefcase Armor",
+    "type": "foundation",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "015",
+    "symbols": [
+      "All",
+      "Good",
+      "Order"
+    ],
+    "rarity": "common",
+    "effect": "Enhance [Rival's turn, Tenacious]: Add this card to your hand.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/015-preview.jpg",
+    "traits": [
+      "Armor",
+      "Tech"
+    ],
+    "difficulty": 1,
+    "check": 5,
+    "block": 2
+  },
+  {
+    "id": "mha09-016",
+    "name": "Evoking the Wielders",
+    "type": "foundation",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "016",
+    "symbols": [
+      "Infinity"
+    ],
+    "rarity": "uncommon",
+    "effect": "Enhance Commit: If there are at least 3 differently named Vestige foundations in your stage, your attack gets +2 speed and +4 damage.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/016-preview.jpg",
+    "traits": [
+      "Ally",
+      "Vestige"
+    ],
+    "difficulty": 2,
+    "check": 5,
+    "block": 1
+  },
+  {
+    "id": "mha09-017",
+    "name": "Gear Shift",
+    "type": "foundation",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "017",
+    "symbols": [
+      "Air",
+      "All",
+      "Good"
+    ],
+    "rarity": "common",
+    "effect": "Deflect: 2 - Vestige\n Enhance [Card Pool] Flip: This attack gets +2 or -2 speed.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/017-preview.jpg",
+    "difficulty": 1,
+    "check": 5,
+    "block": 3
+  },
+  {
+    "id": "mha09-018",
+    "name": "Giving in to Rage",
+    "type": "foundation",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "018",
+    "symbols": [
+      "All",
+      "Chaos",
+      "Good"
+    ],
+    "rarity": "common",
+    "effect": "Enhance Flip: Each player discards 1 card and draws 1 card. If you discarded a card with the highest difficulty this way, your attack gets +4 damage. Otherwise, it gets +2 damage.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/018-preview.jpg",
+    "traits": [
+      "Fury",
+      "Vestige"
+    ],
+    "difficulty": 2,
+    "check": 5,
+    "block": 2
+  },
+  {
+    "id": "mha09-019",
+    "name": "Good & Evil",
+    "type": "foundation",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "019",
+    "symbols": [
+      "Evil",
+      "Good"
+    ],
+    "rarity": "uncommon",
+    "effect": "Enhance Commit: This attack gets -1 speed and -1 damage, to a minimum of 1 damage.\n\nResponse Commit Spend 1 momentum: After your rival plays a response ability on a non-character card, cancel its effects.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/019-preview.jpg",
+    "difficulty": 2,
+    "check": 4,
+    "block": 3
+  },
+  {
+    "id": "mha09-020",
+    "name": "Hercules: Red Riot",
+    "type": "foundation",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "020",
+    "symbols": [
+      "Earth",
+      "Good",
+      "Void"
+    ],
+    "rarity": "common",
+    "effect": "This foundation cannot be destroyed by rival effects.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/020-preview.jpg",
+    "traits": [
+      "Armor"
+    ],
+    "attunedSymbols": [
+      "Good"
+    ],
+    "difficulty": 2,
+    "check": 5,
+    "block": 1
+  },
+  {
+    "id": "mha09-021",
+    "name": "Vestige Slingshot",
+    "type": "foundation",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "021",
+    "symbols": [
+      "Air",
+      "All",
+      "Good"
+    ],
+    "rarity": "uncommon",
+    "effect": "Response Commit: After this attack receives a speed penalty, your next attack gets +3 speed.\n\nResponse Commit: After this attack receives a speed bonus, your rival's next attack gets -3 speed.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/021-preview.jpg",
+    "traits": [
+      "Vestige"
+    ],
+    "difficulty": 1,
+    "check": 5,
+    "block": 2
+  },
+  {
+    "id": "mha09-022",
+    "name": "All For One, Demon Lord",
+    "type": "character",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "022",
+    "symbols": [
+      "Chaos",
+      "Evil",
+      "Void"
+    ],
+    "rarity": "uncommon",
+    "effect": "Enhance Commit: You may try to play 1 card from your momentum as your next card this turn. If you play a card this way, remove it when it leaves the card pool.\n\nResponse [Once per turn, Tenacious]: After an attack deals 5 or more damage, ready this character. You may add 1 card from your discard pile to your momentum.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/022-preview.jpg",
+    "traits": [
+      "Villain"
+    ],
+    "vitality": 34,
+    "handSize": 6
+  },
+  {
+    "id": "mha09-023",
+    "name": "Tomura Shigaraki, All For One's Successor",
+    "type": "character",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "023",
+    "symbols": [
+      "Death",
+      "Evil",
+      "Void"
+    ],
+    "rarity": "uncommon",
+    "effect": "Enhance Remove up to 2 cards from your hand: You may try to play 1 card removed this way as your next card this turn. Your attack gets +1 speed. If this attack deals damage, draw 1 card for each card removed this way.\n\nResponse: After you partially block an attack, your block gains Breaker: 1.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/023-preview.jpg",
+    "traits": [
+      "Villain"
+    ],
+    "vitality": 33,
+    "handSize": 6
+  },
+  {
+    "id": "mha09-024",
+    "name": "Concealing Power",
+    "type": "action",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "024",
+    "symbols": [
+      "Evil"
+    ],
+    "rarity": "rare",
+    "effect": "Response Remove: After your rival builds 1 or more cards during the Combat Phase, remove 1 of them.\n\nResponse Remove: After you block with this card, your rival's next check to play a card gets -2. If you have played a card from anywhere other than your hand this turn, it gets -4 instead.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/024-preview.jpg",
+    "attunedSymbols": [
+      "Evil"
+    ],
+    "difficulty": 3,
+    "check": 5,
+    "block": 3
+  },
+  {
+    "id": "mha09-025",
+    "name": "Evil Aura",
+    "type": "asset",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "025",
+    "symbols": [
+      "Chaos",
+      "Death",
+      "Evil"
+    ],
+    "rarity": "ultra",
+    "effect": "Unique\n While this card is ready in your stage, your attacks get +1 speed if your character has the Evil symbol and your rival's attacks get -1 speed if their character has the Good symbol.\n\nResponse Commit: After your blocked Evil attack resolves, remove it. Add the top card of your deck to your momentum.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/025-preview.jpg",
+    "difficulty": 2,
+    "check": 5,
+    "block": 2
+  },
+  {
+    "id": "mha09-026",
+    "name": "Adaptive Stabbing",
+    "type": "attack",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "026",
+    "symbols": [
+      "Earth",
+      "Evil",
+      "Void"
+    ],
+    "rarity": "uncommon",
+    "effect": "Blitz: If this attack was played from anywhere other than your hand, it gains Throw and your rival flips 1 foundation.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/026-preview.jpg",
+    "traits": [
+      "Fury",
+      "Punch"
+    ],
+    "difficulty": 4,
+    "check": 3,
+    "block": 2,
+    "speed": 3,
+    "damage": 5
+  },
+  {
+    "id": "mha09-027",
+    "name": "Appendage Onslaught",
+    "type": "attack",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "027",
+    "symbols": [
+      "Death",
+      "Evil",
+      "Void"
+    ],
+    "rarity": "uncommon",
+    "effect": "Stun: 1\n Blitz: If this attack was played from anywhere other than your hand, it gets +1 to its Stun rating.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/027-preview.jpg",
+    "traits": [
+      "Fury"
+    ],
+    "difficulty": 4,
+    "check": 3,
+    "block": 1,
+    "speed": 2,
+    "damage": 6
+  },
+  {
+    "id": "mha09-028",
+    "name": "Combination Blast",
+    "type": "attack",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "028",
+    "symbols": [
+      "Chaos",
+      "Evil",
+      "Void"
+    ],
+    "rarity": "common",
+    "effect": "Frenzy\n If this attack is played from anywhere other than your hand, it gets +1 speed and +2 damage.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/028-preview.jpg",
+    "difficulty": 4,
+    "check": 3,
+    "block": 2,
+    "speed": 4,
+    "damage": 4
+  },
+  {
+    "id": "mha09-029",
+    "name": "Combination Salvo",
+    "type": "attack",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "029",
+    "symbols": [
+      "Chaos",
+      "Evil",
+      "Void"
+    ],
+    "rarity": "ultra",
+    "effect": "Powerful: 4 - Ranged\n Blitz: If you have 5 or more cards in your removed pile, this attack gets +3 speed.\n\nResponse: After you play this attack's Powerful ability, add 1 attack card spent to pay the cost of that ability from your discard pile to your hand.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/029-preview.jpg",
+    "traits": [
+      "Fury"
+    ],
+    "difficulty": 6,
+    "check": 3,
+    "block": 2,
+    "speed": 4,
+    "damage": 7
+  },
+  {
+    "id": "mha09-030",
+    "name": "Demon Lord's Blast",
+    "type": "attack",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "030",
+    "symbols": [
+      "Chaos",
+      "Evil",
+      "Void"
+    ],
+    "rarity": "uncommon",
+    "effect": "Deflect: 2 - Ranged\n If this attack was played from anywhere other than your hand, it gets -1 difficulty and +3 damage.\n\nResponse: After this attack deals damage, your rival spends 2 momentum.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/030-preview.jpg",
+    "difficulty": 5,
+    "check": 3,
+    "block": 2,
+    "speed": 4,
+    "damage": 6
+  },
+  {
+    "id": "mha09-031",
+    "name": "Massive Optimal Punch",
+    "type": "attack",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "031",
+    "symbols": [
+      "Death",
+      "Evil",
+      "Void"
+    ],
+    "rarity": "common",
+    "effect": "Breaker: 1 - Punch\n Response: After you play this card, seal 1 rival foundation.\n\nBlitz: If you have 5 or more cards in your removed pile, destroy 1 rival asset.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/031-preview.jpg",
+    "difficulty": 5,
+    "check": 3,
+    "block": 2,
+    "speed": 5,
+    "damage": 5
+  },
+  {
+    "id": "mha09-032",
+    "name": "Persistent Malice",
+    "type": "attack",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "032",
+    "symbols": [
+      "Chaos",
+      "Evil",
+      "Void"
+    ],
+    "rarity": "rare",
+    "effect": "EX: 2 - Ranged\n When this card is added to your momentum, add it face up.\n\nResponse [Momentum] Flip: After you commit your character, your rival's next check gets -2.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/032-preview.jpg",
+    "difficulty": 4,
+    "check": 3,
+    "block": 2,
+    "speed": 3,
+    "damage": 5
+  },
+  {
+    "id": "mha09-033",
+    "name": "Gloating",
+    "type": "foundation",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "033",
+    "symbols": [
+      "Evil"
+    ],
+    "rarity": "common",
+    "effect": "Enhance Flip: If you have more cards in your removed pile than your rival, your attack gets +2 speed.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/033-preview.jpg",
+    "attunedSymbols": [
+      "Evil"
+    ],
+    "difficulty": 1,
+    "check": 5,
+    "block": 3
+  },
+  {
+    "id": "mha09-034",
+    "name": "Good & Evil",
+    "type": "foundation",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "034",
+    "symbols": [
+      "Evil",
+      "Good"
+    ],
+    "rarity": "uncommon",
+    "effect": "Enhance Commit: This attack gets -1 speed and -1 damage, to a minimum of 1 damage.\n\nResponse Commit Spend 1 momentum: After your rival plays a response ability on a non-character card, cancel its effects.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/034-preview.jpg",
+    "difficulty": 2,
+    "check": 4,
+    "block": 3
+  },
+  {
+    "id": "mha09-035",
+    "name": "Hopelessness",
+    "type": "foundation",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "035",
+    "symbols": [
+      "Void"
+    ],
+    "rarity": "common",
+    "effect": "Response Flip: After your rival discards 1 or more cards, seal 1 rival foundation.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/035-preview.jpg",
+    "attunedSymbols": [
+      "Void"
+    ],
+    "difficulty": 2,
+    "check": 5,
+    "block": 2
+  },
+  {
+    "id": "mha09-036",
+    "name": "Optimal Form",
+    "type": "foundation",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "036",
+    "symbols": [
+      "Death",
+      "Evil",
+      "Void"
+    ],
+    "rarity": "common",
+    "effect": "Commit: Draw 1 card. Your rival may sacrifice 1 foundation to cancel this effect.\n\nResponse [Tenacious]: After an attack is played, it gets -1 speed. Only playable while this card is committed.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/036-preview.jpg",
+    "traits": [
+      "First Form"
+    ],
+    "difficulty": 3,
+    "check": 5,
+    "block": 3
+  },
+  {
+    "id": "mha09-037",
+    "name": "Panicked Outburst",
+    "type": "foundation",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "037",
+    "symbols": [
+      "Evil"
+    ],
+    "rarity": "common",
+    "effect": "Breaker: 1\n Enhance Commit: This attack gets -2 speed.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/037-preview.jpg",
+    "attunedSymbols": [
+      "Evil"
+    ],
+    "difficulty": 2,
+    "check": 5,
+    "block": 1
+  },
+  {
+    "id": "mha09-038",
+    "name": "Reckless Combat",
+    "type": "foundation",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "038",
+    "symbols": [
+      "Evil",
+      "Life",
+      "Void"
+    ],
+    "rarity": "common",
+    "effect": "Enhance Lose 3 health: If this attack deals damage, gain 4 health.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/038-preview.jpg",
+    "difficulty": 2,
+    "check": 5,
+    "block": 3
+  },
+  {
+    "id": "mha09-039",
+    "name": "Rewind Engaged",
+    "type": "foundation",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "039",
+    "symbols": [
+      "Chaos",
+      "Evil",
+      "Life"
+    ],
+    "rarity": "uncommon",
+    "effect": "Response [Tenacious]: After your rival's Combat Phase begins, ready this foundation. Only playable if you have 15 or less health.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/039-preview.jpg",
+    "difficulty": 2,
+    "check": 5,
+    "block": 2
+  },
+  {
+    "id": "mha09-040",
+    "name": "Stealing Quirks",
+    "type": "foundation",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "040",
+    "symbols": [
+      "Chaos",
+      "Evil",
+      "Void"
+    ],
+    "rarity": "uncommon",
+    "effect": "Flip: The next time you play a keyword ability during this attack, you may have your rival spend 1 momentum as though you were spending momentum to pay for that ability.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/040-preview.jpg",
+    "traits": [
+      "First Enhance"
+    ],
+    "difficulty": 2,
+    "check": 5,
+    "block": 3
+  },
+  {
+    "id": "mha09-041",
+    "name": "Stockpiled Quirks",
+    "type": "foundation",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "041",
+    "symbols": [
+      "Chaos",
+      "Evil",
+      "Order"
+    ],
+    "rarity": "uncommon",
+    "effect": "Enhance Commit, Spend 1 momentum: This attack gets +3 speed.\n\nResponse [Tenacious] Flip: After you spend 1 or more momentum, add 1 card with a keyword ability from among the cards spent this way to your hand.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/041-preview.jpg",
+    "difficulty": 2,
+    "check": 5,
+    "block": 2
+  },
+  {
+    "id": "mha09-042",
+    "name": "Toying with Endeavor and Hawks",
+    "type": "foundation",
+    "set": "mha09",
+    "setName": "Challenger: My Hero Academia Final Battle",
+    "number": "042",
+    "symbols": [
+      "Chaos",
+      "Evil"
+    ],
+    "rarity": "common",
+    "effect": "Response [Tenacious] Flip: After you block an attack, your next check to play a block gets +1.",
+    "imageUrl": "https://uvsultra.online/images/extensions/mha09/042-preview.jpg",
+    "difficulty": 1,
+    "check": 5,
+    "block": 3
+  }
+]

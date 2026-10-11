@@ -1,0 +1,116 @@
+/**
+ * Construction checks for the builder's live checklist.
+ * This is not a full Universus rules engine. It only checks:
+ * one starting character, 60+ cards in the main deck, at most 4 copies
+ * of a card across main + sideboard, a sideboard of 0 or 10, and every
+ * card sharing the deck's primary symbol.
+ */
+
+import { getCard } from "@/lib/cards";
+import type { CardCount, DeckPayload, LegalityCheck, SymbolName } from "@/lib/types";
+
+export const MIN_MAIN = 60;
+export const MAX_COPIES = 4;
+export const SIDEBOARD_SIZE = 10;
+
+function totalCopies(list: CardCount[]): number {
+  return list.reduce((sum, entry) => sum + entry.count, 0);
+}
+
+/** Copy limit applies to main and sideboard together. */
+function combinedCounts(main: CardCount[], side: CardCount[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const entry of [...main, ...side]) {
+    counts.set(entry.id, (counts.get(entry.id) ?? 0) + entry.count);
+  }
+  return counts;
+}
+
+function sharesPrimary(cardId: string, primary: SymbolName): boolean {
+  const card = getCard(cardId);
+  return Boolean(card?.symbols.includes(primary));
+}
+
+export function checkDeckLegality(deck: DeckPayload): LegalityCheck[] {
+  const character = getCard(deck.characterId);
+  const mainCount = totalCopies(deck.main);
+  const sideCount = totalCopies(deck.side);
+  const copyMap = combinedCounts(deck.main, deck.side);
+  const overCopy = [...copyMap.entries()].filter(([, count]) => count > MAX_COPIES);
+  const symbolOffenders = [...deck.main, ...deck.side]
+    .map((entry) => getCard(entry.id))
+    .filter((card): card is NonNullable<typeof card> => Boolean(card))
+    .filter((card) => !card.symbols.includes(deck.primarySymbol));
+
+  const characterOk = Boolean(character && character.type === "character");
+  const characterHasSymbol = Boolean(
+    character?.symbols.includes(deck.primarySymbol),
+  );
+
+  return [
+    {
+      id: "character",
+      label: "Starting character",
+      ok: characterOk,
+      detail: characterOk
+        ? character!.name
+        : "Pick one starting character.",
+    },
+    {
+      id: "primary",
+      label: "Primary symbol",
+      ok: characterHasSymbol,
+      detail: characterHasSymbol
+        ? `${deck.primarySymbol} is on ${character!.name}`
+        : "The character must include the deck’s primary symbol.",
+    },
+    {
+      id: "main-size",
+      label: `Main deck ${MIN_MAIN}+`,
+      ok: mainCount >= MIN_MAIN,
+      detail: `${mainCount}/${MIN_MAIN}`,
+    },
+    {
+      id: "copies",
+      label: `Max ${MAX_COPIES} copies`,
+      ok: overCopy.length === 0,
+      detail:
+        overCopy.length === 0
+          ? "OK"
+          : overCopy
+              .map(([id, count]) => `${getCard(id)?.name ?? id} ×${count}`)
+              .join(", "),
+    },
+    {
+      id: "sideboard",
+      label: `Sideboard 0 or ${SIDEBOARD_SIZE}`,
+      ok: sideCount === 0 || sideCount === SIDEBOARD_SIZE,
+      detail: `${sideCount} cards`,
+    },
+    {
+      id: "symbols",
+      label: "Primary symbol on every card",
+      ok: symbolOffenders.length === 0 && Boolean(deck.primarySymbol),
+      detail:
+        symbolOffenders.length === 0
+          ? "OK"
+          : symbolOffenders.map((card) => card.name).join(", "),
+    },
+  ];
+}
+
+export function isLegal(deck: DeckPayload): boolean {
+  return checkDeckLegality(deck).every((check) => check.ok);
+}
+
+/**
+ * Later rules pass: a card can also be legal if it matches a symbol
+ * printed on the starting character, even when that is not the primary.
+ * Nothing calls this yet.
+ */
+export function hasAttunedSymbol(
+  cardSymbols: SymbolName[],
+  characterSymbols: SymbolName[],
+): boolean {
+  return cardSymbols.some((symbol) => characterSymbols.includes(symbol));
+}

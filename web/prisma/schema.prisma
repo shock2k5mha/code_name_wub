@@ -1,0 +1,18 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Deck {
+  id            String   @id @default(cuid())
+  name          String
+  characterId   String
+  primarySymbol String
+  mainJson      String
+  sideJson      String
+  createdAt     DateTime @default(now())
+}
