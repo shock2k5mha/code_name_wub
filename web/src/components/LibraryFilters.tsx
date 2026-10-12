@@ -1,6 +1,8 @@
 /**
  * Filter form for the card library. Submitting reloads the page with
  * ?q=&type=&set=&symbol= so the server can filter the catalog.
+ * TODO: No page reads those params. app/cards/page.tsx should pass them
+ * into filterCards() from lib/cards.ts and render this form plus CardGrid.
  */
 
 import { CARD_TYPES, SYMBOLS } from "@/lib/types";

@@ -4,14 +4,15 @@
  *
  * The deck builder posts here, then sends the browser to /decks/[id].
  * parseCounts rejects unknown card ids and counts that are not positive integers.
+ *
+ * TODO: The pages at /decks and /decks/[id] are skeletons. They read SQLite
+ * through lib/decks.ts. This route stays the JSON save/list API.
  */
 
 import { NextResponse } from "next/server";
 import { getCard } from "@/lib/cards";
 import { prisma } from "@/lib/prisma";
 import { SYMBOLS, type CardCount, type SymbolName } from "@/lib/types";
-
-export const dynamic = "force-dynamic";
 
 function parseCounts(value: unknown): CardCount[] | null {
   if (!Array.isArray(value)) {

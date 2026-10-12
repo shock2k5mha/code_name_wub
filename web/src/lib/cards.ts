@@ -40,6 +40,7 @@ export type CardFilters = {
   symbol?: SymbolName | "all";
 };
 
+// TODO: Call this from app/cards/page.tsx with the searchParams query string.
 export function filterCards(filters: CardFilters): Card[] {
   const query = filters.q?.trim().toLowerCase() ?? "";
   return cards.filter((card) => {

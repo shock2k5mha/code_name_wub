@@ -5,6 +5,10 @@
  * it in as `cards`. Edits stay in React state until "Save & share" POSTs
  * to /api/decks.
  *
+ * TODO: Mount this from app/builder/page.tsx (new deck) and from
+ * app/decks/[id]/page.tsx (pass the saved deck as `initial`). Save already
+ * navigates to /decks/[id], which is only a read-only skeleton.
+ *
  * `zone` chooses whether Add writes to the main deck or the sideboard.
  * The 4-copy cap counts both lists together.
  */

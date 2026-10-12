@@ -27,6 +27,7 @@ export default async function HomePage() {
         check Standard-shaped legality as you go, and share a URL. Simulator
         and ranked play come after this hub is real.
       </p>
+      {/* TODO: /cards and /builder are not pages yet. Wire them before treating the home CTAs as live. */}
       <div className="mt-6 flex flex-wrap gap-3">
         <Link
           href="/cards"

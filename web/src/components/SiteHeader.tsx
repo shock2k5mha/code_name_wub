@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 
+// TODO: /cards and /builder still 404. /decks is a skeleton
+// (app/decks/page.tsx and app/decks/[id]/page.tsx).
 const links = [
   { href: "/cards", label: "Library" },
   { href: "/builder", label: "Deck builder" },

@@ -104,9 +104,9 @@ export function isLegal(deck: DeckPayload): boolean {
 }
 
 /**
- * Later rules pass: a card can also be legal if it matches a symbol
- * printed on the starting character, even when that is not the primary.
- * Nothing calls this yet.
+ * TODO: Fold this into checkDeckLegality. A card can also be legal if it
+ * matches a symbol printed on the starting character, even when that is
+ * not the primary. Nothing calls this yet.
  */
 export function hasAttunedSymbol(
   cardSymbols: SymbolName[],
