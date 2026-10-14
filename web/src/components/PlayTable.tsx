@@ -223,14 +223,11 @@ export function PlayTable() {
 
   return (
     <div className="play-screen">
-      <div className="flex shrink-0 items-end justify-between gap-3 px-4 pt-3">
-        <div>
-          <p className="text-sm uppercase tracking-[0.2em] text-amber-300/80">Play test</p>
-          <h1 className="text-2xl font-semibold text-white">
-            Turn {game.turn} · {game.step}
-            {game.winner != null ? ` · ${game.players[game.winner].name} wins` : ""}
-          </h1>
-        </div>
+      <div className="flex shrink-0 items-center justify-between gap-3 px-4 pt-2">
+        <h1 className="text-sm font-semibold text-white">
+          Turn {game.turn} · {game.step}
+          {game.winner != null ? ` · ${game.players[game.winner].name} wins` : ""}
+        </h1>
         <button
           type="button"
           onClick={() => act(createGame(DRILL_PLAYER, DRILL_RIVAL, 0))}
@@ -242,7 +239,7 @@ export function PlayTable() {
 
       <HandRow edge="top" {...seatProps(1)} />
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-2">
+      <div className="play-mats">
       <div
         data-play-board=""
         className={`play-board relative ${shake ? "board-shake" : ""}`}
@@ -250,7 +247,7 @@ export function PlayTable() {
         {shake ? <div className="board-flash pointer-events-none absolute inset-0 z-10 rounded-2xl" /> : null}
         <Seat {...seatProps(1)} />
 
-        <div className="relative space-y-3 border-y border-white/10 bg-black/30 px-4 py-3">
+        <div className="play-controls relative space-y-2 border-y border-white/10 bg-black/30">
           {held && game.check ? (
             <div className="pointer-events-none absolute left-1/2 top-0 z-30 -translate-x-1/2 -translate-y-[70%]">
               <div data-uid={held.uid} data-seat={game.check.seat} data-zone="check" className="board-card card-spotlight w-20">
@@ -376,16 +373,7 @@ export function PlayTable() {
         <Seat {...seatProps(0)} />
       </div>
 
-      <section className="mt-4">
-        <h2 className="text-sm uppercase tracking-wide text-zinc-500">Log</h2>
-        <ol className="mt-2 max-h-28 space-y-1 overflow-y-auto text-sm text-zinc-300">
-          {game.log.map((line, index) => (
-            <li key={`${index}-${line}`} className={index === 0 ? "log-line-new" : undefined}>
-              {line}
-            </li>
-          ))}
-        </ol>
-      </section>
+      <p className="play-log">{game.log[0]}</p>
       </div>
 
       <HandRow edge="bottom" {...seatProps(0)} />
@@ -509,13 +497,13 @@ function Seat({
 }) {
   const character = getCard(player.characterId);
   return (
-    <section className={`py-3 ${active ? "bg-amber-300/5" : ""}`}>
-      <div className="mb-2 flex flex-wrap items-baseline gap-x-3">
-        <h2 className="text-lg font-semibold text-white">
+    <section className={`seat ${active ? "bg-amber-300/5" : ""}`}>
+      <div className="flex shrink-0 items-baseline gap-x-3 px-0.5">
+        <h2 className="text-sm font-semibold text-white">
           {player.name}
           {active ? " · your turn" : ""}
         </h2>
-        <p className="text-sm text-zinc-400">
+        <p className="text-xs text-zinc-400">
           {player.health}/{player.maxHealth} health · {player.momentum.length} momentum
         </p>
       </div>
@@ -712,7 +700,7 @@ function BoardCard({
           onClick={selectable ? onToggle : onPlay}
           className={`card-hitbox relative block rounded-md disabled:cursor-default ${committed ? "h-16 w-[5.6rem]" : "w-16"} ${ring} ${impact ? "card-impact" : ""}`}
         >
-          <span className={committed ? "absolute left-1/2 top-1/2 block w-16 -translate-x-1/2 -translate-y-1/2 rotate-90" : "block"}>
+          <span className={committed ? "absolute left-1/2 top-1/2 block h-[155%] w-auto -translate-x-1/2 -translate-y-1/2 rotate-90" : "block"}>
             <CardFace name={printed?.name ?? card.cardId} imageUrl={printed?.imageUrl} dim={false} />
             {note ? (
               <span className="absolute inset-x-0 bottom-0 rounded-b-md bg-black/75 py-0.5 text-center text-[10px] uppercase tracking-wide text-zinc-200">
@@ -772,7 +760,7 @@ function CharacterCard({
   return (
     <div
       data-character={seat}
-      className="w-28"
+      className="h-full w-auto"
       onMouseEnter={(event) => onHover(cardId, event)}
       onMouseMove={(event) => onHover(cardId, event)}
       onMouseLeave={onLeave}
@@ -784,7 +772,7 @@ function CharacterCard({
         onClick={onToggle}
         className={`relative block rounded-md disabled:cursor-default ${committed ? "h-20 w-28" : "w-20"} ${ring} ${pulse}`}
       >
-        <span className={committed ? "absolute left-1/2 top-1/2 block w-20 -translate-x-1/2 -translate-y-1/2 rotate-90" : "block"}>
+        <span className={committed ? "absolute left-1/2 top-1/2 block h-[155%] w-auto -translate-x-1/2 -translate-y-1/2 rotate-90" : "block"}>
           <CardFace name={name} imageUrl={imageUrl} dim={false} />
         </span>
         <span className="absolute inset-x-0 bottom-0 z-10 rounded-b-md bg-black/75 py-0.5 text-center text-[10px] text-zinc-100">
@@ -807,7 +795,7 @@ function CharacterCard({
 
 function DeckPile({ seat, count }: { seat: SeatIndex; count: number }) {
   return (
-    <div data-deck={seat} className="relative h-full min-h-24 w-full" aria-label={`${count} cards in deck`}>
+    <div data-deck={seat} className="relative h-full w-full" aria-label={`${count} cards in deck`}>
       <div className="absolute inset-0 translate-x-1 translate-y-1 rounded-md bg-amber-950 ring-1 ring-amber-100/15" />
       <div className="absolute inset-0 translate-x-0.5 translate-y-0.5 rounded-md bg-amber-900 ring-1 ring-amber-100/20" />
       <div className="absolute inset-0 grid place-items-center rounded-md bg-gradient-to-br from-amber-600 to-amber-950 text-xs font-bold text-amber-50 ring-1 ring-amber-100/40">

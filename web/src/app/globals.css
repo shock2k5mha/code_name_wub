@@ -38,16 +38,55 @@ dialog.card-detail::backdrop {
 }
 
 .play-screen {
+  --hand-card: min(4.6rem, 15vh);
   position: fixed;
   z-index: 20;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   background: #09090b;
-  inset: 4.25rem 0 0;
+  inset: 3.6rem 0 0;
+}
+
+.play-mats {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 0.75rem 0.25rem;
 }
 
 .play-board {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  gap: 0.25rem;
   perspective: 1200px;
+}
+
+.play-controls {
+  flex: none;
+  padding: 0.35rem 0.75rem;
+}
+
+.play-log {
+  flex: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0.15rem 0.25rem 0.2rem;
+  font-size: 0.75rem;
+  color: rgb(161 161 170);
+}
+
+.seat {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0.1rem 0;
 }
 
 .board-card {
@@ -55,29 +94,31 @@ dialog.card-detail::backdrop {
 }
 
 .hand-dock {
+  z-index: 30;
   display: flex;
+  flex: none;
   justify-content: center;
   align-items: flex-end;
-  min-height: 7.5rem;
-  padding: 0.35rem 1.5rem 0.85rem;
+  height: calc(var(--hand-card) * 1.42);
+  padding: 0.15rem 1rem 0.3rem;
   background: linear-gradient(to top, #09090b 62%, rgb(9 9 11 / 0));
 }
 
 .hand-dock-top {
   align-items: flex-start;
-  padding: 0.65rem 1.5rem 0.35rem;
+  padding: 0.3rem 1rem 0.15rem;
   background: linear-gradient(to bottom, #09090b 62%, rgb(9 9 11 / 0));
 }
 
 .hand-slot {
   position: relative;
   z-index: var(--stack);
-  width: 2.55rem;
+  width: calc(var(--hand-card) * 0.55);
   flex: none;
 }
 
 .hand-zoom {
-  width: 4.6rem;
+  width: var(--hand-card);
   pointer-events: none;
   transform: translate3d(0, 0, 0) rotate(var(--fan)) scale(1);
   transform-origin: var(--zoom-origin, bottom center);
@@ -94,7 +135,7 @@ dialog.card-detail::backdrop {
 }
 
 .hand-slot:last-child .hand-hit {
-  width: 4.6rem;
+  width: var(--hand-card);
 }
 
 .hand-dock-bottom .hand-slot:hover,
@@ -131,7 +172,10 @@ dialog.card-detail::backdrop {
 
 .mat {
   display: grid;
-  gap: 0.6rem;
+  flex: 1 1 auto;
+  grid-template-rows: minmax(0, 2fr) minmax(0, 3.4fr);
+  gap: 0.35rem;
+  min-height: 0;
 }
 
 .mat-pool,
@@ -145,47 +189,84 @@ dialog.card-detail::backdrop {
 .mat-pool,
 .mat-stage {
   display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-  padding: 0.55rem;
-}
-
-.mat-pool {
-  min-height: 6.25rem;
+  align-items: stretch;
+  gap: 0.35rem;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  padding: 0.3rem;
 }
 
 .mat-body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 6.1rem;
-  gap: 0.6rem;
-}
-
-.mat-stage {
-  min-height: 12.5rem;
+  grid-template-columns: minmax(0, 1fr) minmax(3.6rem, 12%);
+  gap: 0.35rem;
+  min-height: 0;
+  height: 100%;
 }
 
 .mat-character {
-  width: 5.4rem;
-  min-height: 7.6rem;
+  display: flex;
+  align-items: center;
+  width: auto;
+  height: 100%;
+  max-width: 22%;
+  min-height: 0;
   flex: none;
-  padding: 0.2rem;
+  padding: 0.15rem;
 }
 
+.mat-character > div,
 .mat-character button {
-  width: 100%;
+  height: 100%;
+  width: auto;
+  aspect-ratio: 5 / 7;
+}
+
+.mat-character button.h-20 {
+  height: 72%;
+  aspect-ratio: 7 / 5;
 }
 
 .mat-side {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: 0.35rem;
+  min-height: 0;
+  height: 100%;
 }
 
 .mat-pile {
   display: grid;
-  min-height: 7.4rem;
+  flex: 1 1 0;
+  min-height: 0;
   place-items: center;
-  padding: 0.35rem;
+  padding: 0.2rem;
+}
+
+.mat .board-card {
+  height: 100%;
+  width: auto;
+  max-height: 100%;
+}
+
+.mat .card-hitbox {
+  height: 100%;
+  width: auto;
+  aspect-ratio: 5 / 7;
+}
+
+.mat .card-hitbox.h-16 {
+  height: 72%;
+  aspect-ratio: 7 / 5;
+  align-self: center;
+}
+
+.mat img {
+  height: 100%;
+  width: 100%;
+  aspect-ratio: auto;
+  object-fit: contain;
 }
 
 .mat-pile .board-card,
