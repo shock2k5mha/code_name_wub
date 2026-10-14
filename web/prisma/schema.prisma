@@ -7,6 +7,68 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model User {
+  id            String         @id @default(cuid())
+  email         String         @unique
+  name          String
+  passwordHash  String
+  /// +1 for each completed purchase or trade.
+  reputation    Int            @default(0)
+  createdAt     DateTime       @default(now())
+  decks         Deck[]
+  ownedCards    OwnedCard[]
+  tradePosts    TradePost[]
+  tradeMessages TradeMessage[]
+}
+
+/// A physical copy the player says they have.
+model OwnedCard {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cardId    String
+  quantity  Int      @default(1)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, cardId])
+}
+
+/// A public offer to sell a card, or a public request to buy one.
+model TradePost {
+  id          String         @id @default(cuid())
+  userId      String
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cardId      String
+  /// "sell" or "buy"
+  intent      String
+  quantity    Int            @default(1)
+  note        String         @default("")
+  priceNote   String         @default("")
+  /// "open" or "completed" or "cancelled"
+  status      String         @default("open")
+  /// JPEG data URL from the phone camera. Sales only. Shown inside the private thread.
+  proofData   String?
+  partnerId   String?
+  createdAt   DateTime       @default(now())
+  completedAt DateTime?
+  messages    TradeMessage[]
+}
+
+/// Private note on a post. Only the poster and that one sender can read it.
+model TradeMessage {
+  id        String    @id @default(cuid())
+  postId    String
+  post      TradePost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  /// The other person in the conversation. The post owner is the remaining party.
+  withUserId String
+  senderId  String
+  sender    User      @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  body      String
+  createdAt DateTime  @default(now())
+
+  @@index([postId, withUserId])
+}
+
 model Deck {
   id            String   @id @default(cuid())
   name          String
@@ -15,4 +77,9 @@ model Deck {
   mainJson      String
   sideJson      String
   createdAt     DateTime @default(now())
+  /// Set when a signed-in user saves a deck.
+  userId        String?
+  user          User?    @relation(fields: [userId], references: [id])
+  /// Listed on the public Decks tab. New decks stay private until the owner opts in.
+  isPublic      Boolean  @default(false)
 }

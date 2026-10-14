@@ -1,7 +1,7 @@
 /**
  * Responsive grid of card tiles. Each tile links to that card's page.
- * TODO: Nothing renders this yet. Mount it from app/cards/page.tsx, and add
- * app/cards/[id]/page.tsx so the href below stops 404ing.
+ * TODO: The library at /cards shows images itself. This grid still needs
+ * app/cards/[id]/page.tsx before its links stop 404ing.
  */
 
 import { CardTile } from "@/components/CardTile";

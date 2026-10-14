@@ -10,10 +10,12 @@
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",
+    "jose": "^6.2.12",
     "next": "16.4.0",
     "prisma": "^5.22.0",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",

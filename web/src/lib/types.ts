@@ -2,8 +2,8 @@
  * Shared shapes for the hub.
  *
  * Cards come from src/data/cards.json (loaded by lib/cards.ts).
- * The first real set is Challenger: My Hero Academia Final Battle,
- * transcribed from UVS Ultra. imageUrl points at their hosted preview.
+ * Sets so far: Challenger: My Hero Academia Final Battle (mha09) and
+ * TEKKEN 8 (tk802), transcribed from UVS Ultra. imageUrl points at their hosted preview.
  * A deck is a starting character, a primary symbol, and two lists of
  * { id, count }: the main deck and the sideboard. SQLite stores those
  * lists as JSON strings (prisma/schema.prisma, lib/decks.ts).
@@ -71,8 +71,12 @@ export type Card = {
   check?: number;
   /** Printed block modifier. Omitted when the card cannot block. */
   block?: number;
+  /** High, mid, or low, from the block icon. */
+  blockZone?: "high" | "mid" | "low";
   speed?: number;
   damage?: number;
+  /** High, mid, or low, from the attack icon. */
+  attackZone?: "high" | "mid" | "low";
   vitality?: number;
   handSize?: number;
 };
@@ -85,9 +89,12 @@ export type CardCount = {
 export type DeckPayload = {
   name: string;
   characterId: string;
-  primarySymbol: SymbolName;
+  /** Empty until the player picks a symbol from the starting character. */
+  primarySymbol: SymbolName | "";
   main: CardCount[];
   side: CardCount[];
+  /** Shown on the public Decks tab when true. */
+  isPublic: boolean;
 };
 
 export type LegalityCheck = {

@@ -1,18 +1,31 @@
 /**
  * Hub home. Card and set counts come from the static catalog.
- * "Decks shared" is a live query against SQLite.
+ * News and tournament panes rotate items from UVS Games and @UniVersusCCG.
  */
 
+import { Suspense } from "react";
 import Link from "next/link";
+import { connection } from "next/server";
+import { RevolvingPane } from "@/components/RevolvingPane";
 import { cards, getSets } from "@/lib/cards";
 import { listDecks } from "@/lib/decks";
+import { loadFeeds } from "@/lib/feeds";
 
-// Uncomment to skip static caching and always read the deck count from SQLite.
-// export const dynamic = "force-dynamic";
+export default function HomePage() {
+  return (
+    <Suspense fallback={<p className="text-sm text-zinc-500">Loading the hub…</p>}>
+      <Home />
+    </Suspense>
+  );
+}
 
-export default async function HomePage() {
-  const sets = getSets();
-  const decks = await listDecks();
+async function Home() {
+  await connection();
+  const [sets, decks, feeds] = await Promise.all([
+    Promise.resolve(getSets()),
+    listDecks(),
+    loadFeeds(),
+  ]);
 
   return (
     <div>
@@ -23,11 +36,9 @@ export default async function HomePage() {
         Card list, deck builder, shareable lists.
       </h1>
       <p className="mt-4 max-w-2xl text-zinc-400">
-        Browse one real set to start (Challenger: My Hero Academia Final Battle),
-        check Standard-shaped legality as you go, and share a URL. Simulator
-        and ranked play come after this hub is real.
+        The catalog runs from the 2021 My Hero Academia set through the newest
+        UVS Ultra releases. A barebones play table is up for testing the rules.
       </p>
-      {/* TODO: /cards and /builder are not pages yet. Wire them before treating the home CTAs as live. */}
       <div className="mt-6 flex flex-wrap gap-3">
         <Link
           href="/cards"
@@ -36,11 +47,24 @@ export default async function HomePage() {
           Browse the library
         </Link>
         <Link
-          href="/builder"
+          href="/play"
           className="rounded-md border border-white/15 px-4 py-2 text-sm text-zinc-100 hover:border-amber-300/50"
         >
-          Open deck builder
+          Open the play table
         </Link>
+      </div>
+
+      <div className="mt-8 grid gap-4 lg:grid-cols-2">
+        <RevolvingPane
+          kicker="News"
+          title="Releases and updates"
+          items={feeds.news}
+        />
+        <RevolvingPane
+          kicker="Tournaments"
+          title="Results from @UniVersusCCG"
+          items={feeds.tournaments}
+        />
       </div>
 
       <dl className="mt-12 grid grid-cols-2 gap-4 sm:grid-cols-3">
@@ -50,14 +74,12 @@ export default async function HomePage() {
       </dl>
 
       <h2 className="mt-12 text-lg font-semibold text-white">Set releases</h2>
-      <ul className="mt-4 divide-y divide-white/10 rounded-xl border border-white/10">
+      <ul className="mt-4 max-h-96 divide-y divide-white/10 overflow-y-auto rounded-xl border border-white/10">
         {sets.map((set) => (
-          <li key={set.code} className="flex items-center justify-between px-4 py-3">
+          <li key={set.code} className="flex items-center justify-between gap-4 px-4 py-3">
             <div>
-              <p className="font-medium text-zinc-100">
-                {set.code}: {set.name}
-              </p>
-              <p className="text-sm text-zinc-500">From UVS Ultra</p>
+              <p className="font-medium text-zinc-100">{set.name}</p>
+              <p className="text-sm text-zinc-500">{set.code}</p>
             </div>
             <p className="text-sm text-amber-200">{set.count} cards</p>
           </li>

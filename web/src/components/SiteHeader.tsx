@@ -1,13 +1,15 @@
 /** Top nav. These routes are linked from the home page too. */
 
+import { Suspense } from "react";
 import Link from "next/link";
+import { AccountMenu } from "@/components/AccountMenu";
 
-// TODO: /cards and /builder still 404. /decks is a skeleton
-// (app/decks/page.tsx and app/decks/[id]/page.tsx).
 const links = [
   { href: "/cards", label: "Library" },
   { href: "/builder", label: "Deck builder" },
+  { href: "/play", label: "Play" },
   { href: "/decks", label: "Decks" },
+  { href: "/trading", label: "Trading" },
 ];
 
 export function SiteHeader() {
@@ -17,13 +19,18 @@ export function SiteHeader() {
         <Link href="/" className="font-semibold tracking-tight text-amber-200">
           WUB Hub
         </Link>
-        <nav className="flex gap-5 text-sm text-zinc-300">
-          {links.map((link) => (
-            <Link key={link.href} href={link.href} className="hover:text-white">
-              {link.label}
-            </Link>
-          ))}
-        </nav>
+        <div className="flex items-center gap-6">
+          <nav className="flex gap-5 text-sm text-zinc-300">
+            {links.map((link) => (
+              <Link key={link.href} href={link.href} className="hover:text-white">
+                {link.label}
+              </Link>
+            ))}
+          </nav>
+          <Suspense fallback={<span className="text-sm text-zinc-500">Account</span>}>
+            <AccountMenu />
+          </Suspense>
+        </div>
       </div>
     </header>
   );

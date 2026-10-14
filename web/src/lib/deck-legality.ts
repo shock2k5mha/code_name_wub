@@ -4,6 +4,8 @@
  * one starting character, 60+ cards in the main deck, at most 4 copies
  * of a card across main + sideboard, a sideboard of 0 or 10, and every
  * card sharing the deck's primary symbol.
+ * The builder does not edit the sideboard yet. That editor is planned;
+ * these checks already expect a sideboard of 0 or 10.
  */
 
 import { getCard } from "@/lib/cards";
@@ -37,14 +39,18 @@ export function checkDeckLegality(deck: DeckPayload): LegalityCheck[] {
   const sideCount = totalCopies(deck.side);
   const copyMap = combinedCounts(deck.main, deck.side);
   const overCopy = [...copyMap.entries()].filter(([, count]) => count > MAX_COPIES);
-  const symbolOffenders = [...deck.main, ...deck.side]
+  const primary = deck.primarySymbol;
+  const symbolReady = primary !== "";
+  const listed = [...deck.main, ...deck.side]
     .map((entry) => getCard(entry.id))
-    .filter((card): card is NonNullable<typeof card> => Boolean(card))
-    .filter((card) => !card.symbols.includes(deck.primarySymbol));
+    .filter((card): card is NonNullable<typeof card> => Boolean(card));
+  const symbolOffenders = symbolReady
+    ? listed.filter((card) => !card.symbols.includes(primary))
+    : [];
 
   const characterOk = Boolean(character && character.type === "character");
   const characterHasSymbol = Boolean(
-    character?.symbols.includes(deck.primarySymbol),
+    symbolReady && character?.symbols.includes(primary),
   );
 
   return [
@@ -90,9 +96,10 @@ export function checkDeckLegality(deck: DeckPayload): LegalityCheck[] {
     {
       id: "symbols",
       label: "Primary symbol on every card",
-      ok: symbolOffenders.length === 0 && Boolean(deck.primarySymbol),
-      detail:
-        symbolOffenders.length === 0
+      ok: symbolReady && symbolOffenders.length === 0,
+      detail: !symbolReady
+        ? "Choose a symbol."
+        : symbolOffenders.length === 0
           ? "OK"
           : symbolOffenders.map((card) => card.name).join(", "),
     },

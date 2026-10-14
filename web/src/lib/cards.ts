@@ -4,7 +4,7 @@
  */
 
 import cardsJson from "@/data/cards.json";
-import type { Card, CardType, SymbolName } from "@/lib/types";
+import type { Card, CardType, Rarity, SymbolName } from "@/lib/types";
 
 export const cards = cardsJson as Card[];
 
@@ -34,20 +34,50 @@ export function characters(): Card[] {
 }
 
 export type CardFilters = {
+  /** Case-insensitive substring of the card name. */
   q?: string;
   type?: CardType | "all";
   set?: string | "all";
   symbol?: SymbolName | "all";
+  rarity?: Rarity | "all";
+  difficulty?: number | "all";
+  check?: number | "all";
+  block?: number | "all";
+  blockZone?: "high" | "mid" | "low" | "all";
+  speed?: number | "all";
+  damage?: number | "all";
+  vitality?: number | "all";
+  handSize?: number | "all";
 };
 
-// TODO: Call this from app/cards/page.tsx with the searchParams query string.
+function matchesChoice<T extends string>(
+  value: T,
+  selected: T | "all" | undefined,
+): boolean {
+  return !selected || selected === "all" || value === selected;
+}
+
+function matchesNumber(
+  value: number | undefined,
+  selected: number | "all" | undefined,
+): boolean {
+  return selected == null || selected === "all" || value === selected;
+}
+
+/** Library filter. Text matches the card name only. */
 export function filterCards(filters: CardFilters): Card[] {
   const query = filters.q?.trim().toLowerCase() ?? "";
   return cards.filter((card) => {
-    if (filters.type && filters.type !== "all" && card.type !== filters.type) {
+    if (query && !card.name.toLowerCase().includes(query)) {
       return false;
     }
-    if (filters.set && filters.set !== "all" && card.set !== filters.set) {
+    if (!matchesChoice(card.type, filters.type)) {
+      return false;
+    }
+    if (!matchesChoice(card.set, filters.set)) {
+      return false;
+    }
+    if (!matchesChoice(card.rarity, filters.rarity)) {
       return false;
     }
     if (
@@ -57,13 +87,34 @@ export function filterCards(filters: CardFilters): Card[] {
     ) {
       return false;
     }
-    if (!query) {
-      return true;
+    if (!matchesNumber(card.difficulty, filters.difficulty)) {
+      return false;
     }
-    return (
-      card.name.toLowerCase().includes(query) ||
-      card.effect.toLowerCase().includes(query) ||
-      card.id.toLowerCase().includes(query)
-    );
+    if (!matchesNumber(card.check, filters.check)) {
+      return false;
+    }
+    if (!matchesNumber(card.block, filters.block)) {
+      return false;
+    }
+    if (
+      filters.blockZone &&
+      filters.blockZone !== "all" &&
+      card.blockZone !== filters.blockZone
+    ) {
+      return false;
+    }
+    if (!matchesNumber(card.speed, filters.speed)) {
+      return false;
+    }
+    if (!matchesNumber(card.damage, filters.damage)) {
+      return false;
+    }
+    if (!matchesNumber(card.vitality, filters.vitality)) {
+      return false;
+    }
+    if (!matchesNumber(card.handSize, filters.handSize)) {
+      return false;
+    }
+    return true;
   });
 }
