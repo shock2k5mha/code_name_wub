@@ -19,7 +19,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "WUB Hub — Universus fan play hub",
+  title: "Project Infinity",
   description:
     "Card library, deck builder, and shareable lists for UniVersus. Card images are linked from UVS Ultra.",
 };
@@ -34,7 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <SiteHeader />
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
         <footer className="border-t border-white/10 px-4 py-6 text-center text-xs text-zinc-500">
-          Fan hub prototype. Card data and images are loaded from UVS Ultra.
+          Project Infinity. Card data and images are loaded from UVS Ultra.
         </footer>
       </body>
     </html>

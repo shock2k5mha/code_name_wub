@@ -4,9 +4,15 @@
  */
 
 import cardsJson from "@/data/cards.json";
+import { keywordsOn } from "@/lib/keywords";
 import type { Card, CardType, Rarity, SymbolName } from "@/lib/types";
 
 export const cards = cardsJson as Card[];
+
+/** Keyword abilities that appear on at least one catalog card. */
+export const catalogKeywords = [...new Set(cards.flatMap((card) => keywordsOn(card)))].sort((left, right) =>
+  left.localeCompare(right),
+);
 
 export function getCard(id: string): Card | undefined {
   return cards.find((card) => card.id === id);
@@ -39,6 +45,8 @@ export type CardFilters = {
   type?: CardType | "all";
   set?: string | "all";
   symbol?: SymbolName | "all";
+  /** Printed as a rounded square. Separate from the circular resource symbol. */
+  attunedSymbol?: SymbolName | "all";
   rarity?: Rarity | "all";
   difficulty?: number | "all";
   check?: number | "all";
@@ -48,6 +56,10 @@ export type CardFilters = {
   damage?: number | "all";
   vitality?: number | "all";
   handSize?: number | "all";
+  /** Printed keyword abilities. Empty means the keyword filter is off. */
+  keywords?: string[];
+  /** "all" requires every keyword. "any" requires one of them. */
+  keywordMatch?: "all" | "any";
 };
 
 function matchesChoice<T extends string>(
@@ -87,6 +99,13 @@ export function filterCards(filters: CardFilters): Card[] {
     ) {
       return false;
     }
+    if (
+      filters.attunedSymbol &&
+      filters.attunedSymbol !== "all" &&
+      !(card.attunedSymbols ?? []).includes(filters.attunedSymbol)
+    ) {
+      return false;
+    }
     if (!matchesNumber(card.difficulty, filters.difficulty)) {
       return false;
     }
@@ -114,6 +133,15 @@ export function filterCards(filters: CardFilters): Card[] {
     }
     if (!matchesNumber(card.handSize, filters.handSize)) {
       return false;
+    }
+    const wanted = filters.keywords ?? [];
+    if (wanted.length > 0) {
+      const owned = keywordsOn(card);
+      const has = (keyword: string) => owned.includes(keyword);
+      const matched = filters.keywordMatch === "any" ? wanted.some(has) : wanted.every(has);
+      if (!matched) {
+        return false;
+      }
     }
     return true;
   });

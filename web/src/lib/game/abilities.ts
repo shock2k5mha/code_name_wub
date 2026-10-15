@@ -9,7 +9,7 @@
 
 import type { CardType } from "@/lib/types";
 
-export type GameEventType = "played" | "blocked" | "damage-taken" | "health-changed" | "check-failed";
+export type GameEventType = "played" | "blocked" | "damage-taken" | "health-changed" | "check-failed" | "check-passed" | "discarded" | "drawn" | "moved" | "played-another" | "built-foundation" | "built-asset" | "built-backup" | "played-attack" | "played-foundation" | "played-action" | "left-card-pool" | "entered-card-pool" | "entered-stage" | "entered-hand" | "entered-discard-pile" | "entered-deck" | "entered-rfg";
 
 export type ResponseTrigger = {
   event: GameEventType;
@@ -23,7 +23,7 @@ export type ResponseTrigger = {
   /** The card that caused the event has this trait. */
   trait?: string;
   /** The ability's card has to be in this zone. */
-  zone?: "cardPool" | "stage";
+  zone?: "cardPool" | "stage" | "hand";
 };
 
 export type ResponseResult =

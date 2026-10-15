@@ -94,7 +94,8 @@ export function DeckBuilder({ initial }: { initial?: Draft }) {
       if (
         card.type !== "character" &&
         primarySymbol &&
-        !card.symbols.includes(primarySymbol)
+        !card.symbols.includes(primarySymbol) &&
+        !(card.attunedSymbols ?? []).includes(primarySymbol)
       ) {
         return false;
       }
@@ -408,6 +409,7 @@ type CatalogFilterState = {
   type: string;
   rarity: string;
   symbol: string;
+  attunedSymbol: string;
   difficulty: string;
   check: string;
   block: string;
@@ -425,6 +427,7 @@ const EMPTY_FILTERS: CatalogFilterState = {
   type: "all",
   rarity: "all",
   symbol: "all",
+  attunedSymbol: "all",
   difficulty: "all",
   check: "all",
   block: "all",
@@ -465,6 +468,7 @@ function toCardFilters(query: string, filters: CatalogFilterState): CardFilters 
     type: filters.type as CardFilters["type"],
     rarity: filters.rarity as CardFilters["rarity"],
     symbol: filters.symbol as CardFilters["symbol"],
+    attunedSymbol: filters.attunedSymbol as CardFilters["attunedSymbol"],
     blockZone: filters.blockZone as CardFilters["blockZone"],
   };
   for (const stat of NUMBER_STATS) {
@@ -508,7 +512,7 @@ function CatalogFilters({
   onChange: Dispatch<SetStateAction<CatalogFilterState>>;
 }) {
   const active =
-    [filters.set, filters.type, filters.rarity, filters.symbol, filters.difficulty, filters.check, filters.block, filters.blockZone].filter(
+    [filters.set, filters.type, filters.rarity, filters.symbol, filters.attunedSymbol, filters.difficulty, filters.check, filters.block, filters.blockZone].filter(
       (value) => value !== "all",
     ).length +
     [filters.speed, filters.damage, filters.vitality, filters.handSize].filter(compareIsActive).length;
@@ -525,6 +529,10 @@ function CatalogFilters({
     () => [...new Set(catalog.flatMap((card) => card.symbols))].sort(),
     [],
   );
+  const attunedSymbols = useMemo(
+    () => [...new Set(catalog.flatMap((card) => card.attunedSymbols ?? []))].sort(),
+    [],
+  );
   const numberOptions = useMemo(
     () =>
       Object.fromEntries(
@@ -534,7 +542,7 @@ function CatalogFilters({
   );
 
   function setField(
-    key: "set" | "type" | "rarity" | "symbol" | "blockZone" | NumberStat,
+    key: "set" | "type" | "rarity" | "symbol" | "attunedSymbol" | "blockZone" | NumberStat,
     value: string,
   ) {
     onChange((current) => {
@@ -587,6 +595,12 @@ function CatalogFilters({
           value={filters.symbol}
           onChange={(value) => setField("symbol", value)}
           options={symbols.map((symbol) => ({ value: symbol, label: symbol }))}
+        />
+        <FilterSelect
+          label="Attuned symbol"
+          value={filters.attunedSymbol}
+          onChange={(value) => setField("attunedSymbol", value)}
+          options={attunedSymbols.map((symbol) => ({ value: symbol, label: symbol }))}
         />
         {NUMBER_STATS.flatMap((stat) => {
           const select = (

@@ -8,11 +8,32 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { cards, filterCards, getSets, type CardFilters } from "@/lib/cards";
+import { cards, catalogKeywords, filterCards, getSets, type CardFilters } from "@/lib/cards";
 import { typeAccent, typeLabel } from "@/lib/format";
 import type { Card } from "@/lib/types";
 
 const PAGE_SIZE = 12;
+
+type SortMode = "set" | "name";
+type KeywordMatch = "all" | "any";
+
+const SET_ORDER = new Map<string, number>();
+for (const card of cards) {
+  if (!SET_ORDER.has(card.set)) {
+    SET_ORDER.set(card.set, SET_ORDER.size);
+  }
+}
+
+function compareCards(left: Card, right: Card, sort: SortMode): number {
+  if (sort === "name") {
+    return left.name.localeCompare(right.name, "en", { numeric: true });
+  }
+  const setDelta = (SET_ORDER.get(left.set) ?? 0) - (SET_ORDER.get(right.set) ?? 0);
+  if (setDelta !== 0) {
+    return setDelta;
+  }
+  return left.number.localeCompare(right.number, "en", { numeric: true });
+}
 
 const NUMBER_STATS = [
   { key: "difficulty", label: "Difficulty" },
@@ -98,17 +119,26 @@ function toFilters(state: LibraryState): CardFilters {
 
 export function CardLibrary() {
   const [state, setState] = useState<LibraryState>(INITIAL);
+  const [sort, setSort] = useState<SortMode>("set");
+  const [keywords, setKeywords] = useState<string[]>([]);
+  const [keywordMatch, setKeywordMatch] = useState<KeywordMatch>("all");
+  const [keywordQuery, setKeywordQuery] = useState("");
   const [visible, setVisible] = useState(PAGE_SIZE);
   const [selected, setSelected] = useState<Card | null>(null);
   const sentinel = useRef<HTMLDivElement>(null);
 
-  const filtered = useMemo(() => filterCards(toFilters(state)), [state]);
+  const filtered = useMemo(() => {
+    const filters = toFilters(state);
+    filters.keywords = keywords;
+    filters.keywordMatch = keywordMatch;
+    return filterCards(filters).sort((left, right) => compareCards(left, right, sort));
+  }, [state, sort, keywords, keywordMatch]);
   const shown = filtered.slice(0, visible);
   const hasMore = shown.length < filtered.length;
 
   useEffect(() => {
     setVisible(PAGE_SIZE);
-  }, [state]);
+  }, [state, sort, keywords, keywordMatch]);
 
   useEffect(() => {
     const node = sentinel.current;
@@ -150,7 +180,8 @@ export function CardLibrary() {
         {filtered.length !== cards.length ? ` · ${cards.length} in the catalog` : ""}
       </p>
 
-      <div className="mt-6 grid gap-3 rounded-xl border border-white/10 bg-white/5 p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-6 flex flex-col items-stretch gap-3 lg:flex-row lg:items-start">
+      <div className="grid min-w-0 flex-1 gap-3 rounded-xl border border-white/10 bg-white/5 p-4 sm:grid-cols-2 lg:grid-cols-4">
         <label className="flex flex-col gap-1 text-xs uppercase tracking-wide text-zinc-400 sm:col-span-2 lg:col-span-4">
           Card name
           <input
@@ -219,6 +250,28 @@ export function CardLibrary() {
             />,
           ];
         })}
+        <KeywordFilter
+          query={keywordQuery}
+          selected={keywords}
+          match={keywordMatch}
+          onQuery={setKeywordQuery}
+          onAdd={(keyword) => {
+            setKeywords((current) => (current.includes(keyword) ? current : [...current, keyword]));
+            setKeywordQuery("");
+          }}
+          onRemove={(keyword) => setKeywords((current) => current.filter((item) => item !== keyword))}
+          onMatch={setKeywordMatch}
+        />
+      </div>
+      <div className="flex shrink-0 gap-2 lg:flex-col">
+        <p className="self-center text-xs uppercase tracking-wide text-zinc-400 lg:self-start">Sort</p>
+        <SortButton active={sort === "set"} onClick={() => setSort("set")}>
+          Set number
+        </SortButton>
+        <SortButton active={sort === "name"} onClick={() => setSort("name")}>
+          Card name
+        </SortButton>
+      </div>
       </div>
 
       {shown.length === 0 ? (
@@ -264,6 +317,126 @@ export function CardLibrary() {
         <p className="py-8 text-center text-sm text-zinc-500">
           End of the list.
         </p>
+      ) : null}
+    </div>
+  );
+}
+
+function SortButton({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`rounded-md px-3 py-2 text-sm ${
+        active ? "bg-amber-300 font-semibold text-zinc-950" : "border border-white/15 text-zinc-200 hover:text-white"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function KeywordFilter({
+  query,
+  selected,
+  match,
+  onQuery,
+  onAdd,
+  onRemove,
+  onMatch,
+}: {
+  query: string;
+  selected: string[];
+  match: KeywordMatch;
+  onQuery: (value: string) => void;
+  onAdd: (keyword: string) => void;
+  onRemove: (keyword: string) => void;
+  onMatch: (match: KeywordMatch) => void;
+}) {
+  const needle = query.trim().toLowerCase();
+  const suggestions =
+    needle.length === 0
+      ? []
+      : catalogKeywords
+          .filter((keyword) => !selected.includes(keyword) && keyword.toLowerCase().includes(needle))
+          .slice(0, 8);
+
+  function addFromQuery() {
+    const exact = catalogKeywords.find((keyword) => keyword.toLowerCase() === needle);
+    const next = exact && !selected.includes(exact) ? exact : suggestions[0];
+    if (next) {
+      onAdd(next);
+    }
+  }
+
+  return (
+    <div className="sm:col-span-2 lg:col-span-4">
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-end">
+        <label className="relative flex min-w-0 flex-1 flex-col gap-1 text-xs uppercase tracking-wide text-zinc-400">
+          Keywords
+          <input
+            value={query}
+            onChange={(event) => onQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                addFromQuery();
+              }
+            }}
+            placeholder="Add a keyword"
+            role="combobox"
+            aria-expanded={suggestions.length > 0}
+            aria-autocomplete="list"
+            className="rounded-md border border-white/10 bg-black/40 px-3 py-2 text-sm normal-case tracking-normal text-white outline-none focus:border-amber-300"
+          />
+          {suggestions.length > 0 ? (
+            <ul className="absolute top-full z-20 mt-1 w-full overflow-hidden rounded-md border border-white/10 bg-zinc-950 py-1 shadow-lg">
+              {suggestions.map((keyword) => (
+                <li key={keyword}>
+                  <button
+                    type="button"
+                    onClick={() => onAdd(keyword)}
+                    className="w-full px-3 py-1.5 text-left text-sm normal-case tracking-normal text-zinc-100 hover:bg-white/10"
+                  >
+                    {keyword}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </label>
+        <div className="flex shrink-0 gap-2">
+          <SortButton active={match === "all"} onClick={() => onMatch("all")}>
+            All of them
+          </SortButton>
+          <SortButton active={match === "any"} onClick={() => onMatch("any")}>
+            At least 1
+          </SortButton>
+        </div>
+      </div>
+      {selected.length > 0 ? (
+        <ul className="mt-2 flex flex-wrap gap-2">
+          {selected.map((keyword) => (
+            <li key={keyword}>
+              <button
+                type="button"
+                onClick={() => onRemove(keyword)}
+                className="rounded-full border border-white/15 px-2.5 py-1 text-xs normal-case tracking-normal text-zinc-100 hover:border-amber-300"
+              >
+                {keyword} ×
+              </button>
+            </li>
+          ))}
+        </ul>
       ) : null}
     </div>
   );

@@ -30,7 +30,7 @@ async function Home() {
   return (
     <div>
       <p className="text-sm uppercase tracking-[0.2em] text-amber-300/80">
-        Universus fan play hub
+        Project Infinity
       </p>
       <h1 className="mt-2 max-w-2xl text-4xl font-semibold tracking-tight text-white">
         Card list, deck builder, shareable lists.

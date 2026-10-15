@@ -41,20 +41,34 @@ dialog.card-detail::backdrop {
   --hand-card: min(4.6rem, 15vh);
   position: fixed;
   z-index: 20;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+  overflow: visible;
   background: #09090b;
-  inset: 3.6rem 0 0;
+  inset: 0;
+}
+
+.play-hud {
+  position: absolute;
+  z-index: 35;
+  top: 4.2rem;
+  right: 0.75rem;
+  left: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.play-hud button {
+  pointer-events: auto;
 }
 
 .play-mats {
+  position: absolute;
+  inset: 0;
   display: flex;
-  flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
-  padding: 0 0.75rem 0.25rem;
 }
 
 .play-board {
@@ -94,35 +108,43 @@ dialog.card-detail::backdrop {
 }
 
 .hand-dock {
+  position: absolute;
   z-index: 30;
+  right: 0;
+  left: 0;
   display: flex;
-  flex: none;
   justify-content: center;
   align-items: flex-end;
-  height: calc(var(--hand-card) * 1.42);
-  padding: 0.15rem 1rem 0.3rem;
-  background: linear-gradient(to top, #09090b 62%, rgb(9 9 11 / 0));
+  height: calc(var(--hand-card) * 1.7);
+  padding: 0 1rem;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.hand-dock-bottom {
+  bottom: 0;
+  background: linear-gradient(to top, rgb(9 9 11 / 0.45), transparent 72%);
 }
 
 .hand-dock-top {
+  top: 4.2rem;
   align-items: flex-start;
-  padding: 0.3rem 1rem 0.15rem;
-  background: linear-gradient(to bottom, #09090b 62%, rgb(9 9 11 / 0));
+  background: linear-gradient(to bottom, rgb(9 9 11 / 0.35), transparent 72%);
 }
 
 .hand-slot {
   position: relative;
   z-index: var(--stack);
   width: calc(var(--hand-card) * 0.55);
+  height: calc(var(--hand-card) * 1.4);
   flex: none;
+  pointer-events: auto;
+  outline: none;
 }
 
 .hand-zoom {
   width: var(--hand-card);
   pointer-events: none;
-  transform: translate3d(0, 0, 0) rotate(var(--fan)) scale(1);
-  transform-origin: var(--zoom-origin, bottom center);
-  transition: transform 480ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .hand-hit {
@@ -132,27 +154,32 @@ dialog.card-detail::backdrop {
   bottom: 0;
   left: 0;
   width: 100%;
+  pointer-events: none;
+  outline: none;
 }
 
-.hand-slot:last-child .hand-hit {
-  width: var(--hand-card);
+.hand-hit:focus,
+.hand-slot:focus {
+  outline: none;
 }
 
-.hand-dock-bottom .hand-slot:hover,
-.hand-dock-bottom .hand-slot:focus-within,
-.hand-dock-top .hand-slot:hover,
-.hand-dock-top .hand-slot:focus-within {
-  z-index: 35;
+.mat-character:hover {
+  z-index: 45;
 }
 
-.hand-dock-bottom .hand-slot:hover .hand-zoom,
-.hand-dock-bottom .hand-slot:focus-within .hand-zoom {
-  transform: translate3d(0, -1.35rem, 0) rotate(0deg) scale(2.2);
+.mat-stage:has(.mat-character:hover) {
+  overflow: visible;
+  z-index: 30;
 }
 
-.hand-dock-top .hand-slot:hover .hand-zoom,
-.hand-dock-top .hand-slot:focus-within .hand-zoom {
-  transform: translate3d(0, 1rem, 0) rotate(0deg) scale(1.75);
+.board-card.is-zoomed {
+  z-index: 45;
+}
+
+.mat-pool:has(.is-zoomed),
+.mat-stage:has(.is-zoomed) {
+  overflow: visible;
+  z-index: 30;
 }
 
 .hand-dock-top .hand-slot .card-action {
@@ -183,6 +210,11 @@ dialog.card-detail::backdrop {
 .mat-character,
 .mat-pile {
   position: relative;
+}
+
+.mat-pool,
+.mat-character,
+.mat-pile {
   border: 3px solid rgb(212 212 216);
 }
 
@@ -199,7 +231,7 @@ dialog.card-detail::backdrop {
 
 .mat-body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(3.6rem, 12%);
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.35rem;
   min-height: 0;
   height: 100%;
@@ -231,17 +263,21 @@ dialog.card-detail::backdrop {
 .mat-side {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 0.35rem;
-  min-height: 0;
+  width: min(8.6vh, 6rem);
   height: 100%;
+  min-height: 0;
 }
 
 .mat-pile {
   display: grid;
-  flex: 1 1 0;
-  min-height: 0;
+  flex: none;
   place-items: center;
-  padding: 0.2rem;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 5 / 7;
+  padding: 0.15rem;
 }
 
 .mat .board-card {
@@ -269,10 +305,10 @@ dialog.card-detail::backdrop {
   object-fit: contain;
 }
 
-.mat-pile .board-card,
-.mat-pile [data-deck] {
+.mat-pile > .pile-face {
   width: 100%;
   height: 100%;
+  aspect-ratio: 5 / 7;
 }
 
 .mat-label {
@@ -323,136 +359,11 @@ dialog.card-detail::backdrop {
   filter: drop-shadow(0 0 18px rgba(251, 191, 36, 0.9));
 }
 
-.card-impact {
-  animation: impact-ring 620ms ease-out;
-}
-
-.life-heal {
-  animation: life-heal 620ms ease-out;
-}
-
-.life-hit {
-  animation: life-hit 620ms ease-out;
-}
-
 .floater {
-  animation: floater-rise 860ms ease-out forwards;
   font-size: 1.65rem;
   font-weight: 800;
   letter-spacing: -0.04em;
   text-shadow:
     0 2px 0 #09090b,
     0 0 14px currentColor;
-}
-
-.board-shake {
-  animation: board-shake 420ms linear;
-}
-
-.board-flash {
-  animation: board-flash 420ms ease-out forwards;
-}
-
-.log-line-new {
-  animation: log-in 320ms ease;
-}
-
-@keyframes impact-ring {
-  0% {
-    box-shadow: 0 0 0 0 rgba(251, 146, 60, 0.85);
-  }
-  100% {
-    box-shadow: 0 0 0 18px rgba(251, 146, 60, 0);
-  }
-}
-
-@keyframes life-heal {
-  0% {
-    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.8);
-  }
-  100% {
-    box-shadow: 0 0 0 16px rgba(74, 222, 128, 0);
-  }
-}
-
-@keyframes life-hit {
-  0% {
-    box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.9);
-  }
-  40% {
-    transform: scale(0.94);
-  }
-  100% {
-    box-shadow: 0 0 0 16px rgba(248, 113, 113, 0);
-    transform: scale(1);
-  }
-}
-
-@keyframes floater-rise {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, 10px) scale(0.55);
-  }
-  18% {
-    opacity: 1;
-    transform: translate(-50%, -8px) scale(1.18);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -52px) scale(1);
-  }
-}
-
-@keyframes board-shake {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0);
-  }
-  18% {
-    transform: translate3d(-8px, 2px, 0);
-  }
-  36% {
-    transform: translate3d(7px, -3px, 0);
-  }
-  54% {
-    transform: translate3d(-4px, 1px, 0);
-  }
-  72% {
-    transform: translate3d(3px, 0, 0);
-  }
-}
-
-@keyframes board-flash {
-  0% {
-    background: rgba(248, 113, 113, 0.32);
-  }
-  100% {
-    background: rgba(248, 113, 113, 0);
-  }
-}
-
-@keyframes log-in {
-  from {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hand-zoom,
-  .hand-slot,
-  .card-impact,
-  .life-heal,
-  .life-hit,
-  .floater,
-  .board-shake,
-  .board-flash,
-  .log-line-new {
-    animation: none;
-    transition: none;
-  }
 }

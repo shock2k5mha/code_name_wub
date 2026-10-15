@@ -103,7 +103,7 @@ function tournamentText(item: FeedItem): boolean {
 async function liveNews(): Promise<FeedItem[] | null> {
   try {
     const response = await fetch(NEWS_PAGE, {
-      headers: { "User-Agent": "WUBHub/1.0", Accept: "text/html" },
+      headers: { "User-Agent": "ProjectInfinity/1.0", Accept: "text/html" },
     });
     if (!response.ok) {
       return null;

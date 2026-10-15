@@ -1,13 +1,8 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import {
-  animateFlight,
-  captureFrames,
-  deriveEffects,
-  placeFloaters,
-  type Floater,
-} from "@/components/board-motion";
+import { LayoutGroup, MotionConfig, motion } from "motion/react";
+import { deriveEffects, placeFloaters, type Floater } from "@/components/board-motion";
 import { DRILL_PLAYER, DRILL_RIVAL } from "@/lib/game/demo";
 import {
   apply,
@@ -23,15 +18,6 @@ import {
   type GameState,
   type Seat as SeatIndex,
 } from "@/lib/game/engine";
-import type { Card } from "@/lib/types";
-
-type Preview = {
-  card: Card;
-  top: number;
-  left: number;
-  right: number;
-};
-
 type Player = GameState["players"][number];
 type Instance = Player["hand"][number];
 
@@ -42,51 +28,89 @@ type CardAction = {
   onClick: () => void;
 };
 
+const cardZoom = { duration: 0.7, ease: "easeInOut" as const };
+const layoutMove = { layout: { duration: 0.5, ease: [0.22, 1, 0.36, 1] as const } };
+const handSpring = { type: "spring" as const, stiffness: 300, damping: 25 };
+
+type HandTarget = { x: number; y: number; rotate: number; scale: number; opacity: number; zIndex: number };
+
+function handTarget(index: number, count: number, hoveredIndex: number | null, edge: "top" | "bottom"): HandTarget {
+  const mid = (count - 1) / 2;
+  const offset = index - mid;
+  const restRotate = offset * 5;
+  const restY = (edge === "bottom" ? 1 : -1) * offset * offset * 2.2;
+  if (hoveredIndex == null) {
+    return { x: 0, y: restY, rotate: restRotate, scale: 1, opacity: 1, zIndex: index + 1 };
+  }
+  const distance = index - hoveredIndex;
+  if (distance === 0) {
+    return { x: 0, y: edge === "bottom" ? -72 : 72, rotate: 0, scale: 1.5, opacity: 1, zIndex: count + 10 };
+  }
+  const direction = Math.sign(distance);
+  return {
+    x: direction * (48 / Math.abs(distance)),
+    y: restY,
+    rotate: restRotate,
+    scale: 1,
+    opacity: 1,
+    zIndex: index + 1,
+  };
+}
+
+function visibleCardIds(game: GameState): string[] {
+  const ids: string[] = [];
+  for (const player of game.players) {
+    for (const card of [...player.hand, ...player.cardPool, ...player.stage, ...player.momentum, ...player.discard]) {
+      ids.push(card.uid);
+    }
+  }
+  if (game.check) {
+    ids.push(game.check.cardUid);
+  }
+  return ids;
+}
+
 export function PlayTable() {
   const [game, setGame] = useState<GameState | null>(null);
   const [commits, setCommits] = useState<string[]>([]);
   const [mulliganPicks, setMulliganPicks] = useState<string[]>([]);
-  const [preview, setPreview] = useState<Preview | null>(null);
   const [floaters, setFloaters] = useState<Floater[]>([]);
   const [shake, setShake] = useState(false);
   const [discardSeat, setDiscardSeat] = useState<SeatIndex | null>(null);
-  const frames = useRef<Map<string, { rect: DOMRect; zone: string }>>(new Map());
+  const [zoomedUid, setZoomedUid] = useState<string | null>(null);
+  const seen = useRef(new Set<string>());
   const pending = useRef(game);
 
-  function showCard(cardId: string, event: React.MouseEvent) {
-    const card = getCard(cardId);
-    if (!card) {
-      return;
-    }
-    const box = event.currentTarget.getBoundingClientRect();
-    setPreview({ card, top: box.top, left: box.left, right: box.right });
-  }
+  function showCard() {}
 
   function act(next: GameState) {
-    frames.current = captureFrames();
     pending.current = game;
     setGame(next);
     setCommits([]);
     setMulliganPicks([]);
-    setPreview(null);
     setDiscardSeat(null);
+    setZoomedUid(null);
   }
+
+  useEffect(() => {
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target;
+      if (!(target instanceof Element) || !target.closest(".board-card")) {
+        setZoomedUid(null);
+      }
+    }
+    window.addEventListener("pointerdown", onPointerDown);
+    return () => window.removeEventListener("pointerdown", onPointerDown);
+  }, []);
 
   useLayoutEffect(() => {
     if (!game) {
       return;
     }
-    const previous = frames.current;
-    frames.current = captureFrames();
-    const flights = animateFlight(previous);
     const source = pending.current;
     pending.current = null;
     const effects = source ? deriveEffects(source, game) : [];
     const placed = placeFloaters(effects);
-    const board = document.querySelector<HTMLElement>("[data-play-board]");
-    if (board) {
-      board.dataset.flights = String(flights);
-    }
     setFloaters(placed);
     setShake(placed.some((floater) => floater.tone === "hit"));
     if (placed.length === 0) {
@@ -98,6 +122,15 @@ export function PlayTable() {
     }, 900);
     return () => window.clearTimeout(timer);
   }, [game]);
+
+  const liveIds = game ? visibleCardIds(game) : [];
+  const liveKey = liveIds.join("\n");
+  const newcomers = liveIds.filter((id) => !seen.current.has(id));
+  const dealing = newcomers.length > 0 && newcomers.length <= 4 ? new Set(newcomers) : new Set<string>();
+
+  useEffect(() => {
+    seen.current = new Set(liveKey ? liveKey.split("\n") : []);
+  }, [liveKey]);
 
   if (!game) {
     return (
@@ -195,7 +228,7 @@ export function PlayTable() {
 
   const hover = {
     onHover: showCard,
-    onLeave: () => setPreview(null),
+    onLeave: () => {},
   };
 
   const seatProps = (seat: SeatIndex) => ({
@@ -218,12 +251,17 @@ export function PlayTable() {
     onToggleCommit: toggleCommit,
     onPlay: (uid: string) => act(apply(game, { type: "play", uid })),
     onOpenDiscard: () => setDiscardSeat(seat),
+    zoomedUid,
+    onZoom: (uid: string) => setZoomedUid((current) => (current === uid ? null : uid)),
+    dealing,
     ...hover,
   });
 
   return (
+    <MotionConfig reducedMotion="user">
+    <LayoutGroup>
     <div className="play-screen">
-      <div className="flex shrink-0 items-center justify-between gap-3 px-4 pt-2">
+      <div className="play-hud">
         <h1 className="text-sm font-semibold text-white">
           Turn {game.turn} · {game.step}
           {game.winner != null ? ` · ${game.players[game.winner].name} wins` : ""}
@@ -237,22 +275,36 @@ export function PlayTable() {
         </button>
       </div>
 
-      <HandRow edge="top" {...seatProps(1)} />
-
       <div className="play-mats">
-      <div
+      <motion.div
         data-play-board=""
-        className={`play-board relative ${shake ? "board-shake" : ""}`}
+        className="play-board relative"
+        animate={shake ? { x: [0, -8, 7, -4, 3, 0] } : { x: 0 }}
+        transition={{ duration: 0.42 }}
       >
-        {shake ? <div className="board-flash pointer-events-none absolute inset-0 z-10 rounded-2xl" /> : null}
+        {shake ? (
+          <motion.div
+            className="pointer-events-none absolute inset-0 z-10 rounded-2xl"
+            initial={{ backgroundColor: "rgba(248,113,113,0.32)" }}
+            animate={{ backgroundColor: "rgba(248,113,113,0)" }}
+            transition={{ duration: 0.42 }}
+          />
+        ) : null}
         <Seat {...seatProps(1)} />
 
         <div className="play-controls relative space-y-2 border-y border-white/10 bg-black/30">
           {held && game.check ? (
             <div className="pointer-events-none absolute left-1/2 top-0 z-30 -translate-x-1/2 -translate-y-[70%]">
-              <div data-uid={held.uid} data-seat={game.check.seat} data-zone="check" className="board-card card-spotlight w-20">
+              <motion.div
+                layoutId={held.uid}
+                transition={layoutMove}
+                data-uid={held.uid}
+                data-seat={game.check.seat}
+                data-zone="check"
+                className="board-card card-spotlight w-20"
+              >
                 <CardFace name={getCard(held.cardId)?.name ?? "Card"} imageUrl={getCard(held.cardId)?.imageUrl} dim={false} />
-              </div>
+              </motion.div>
             </div>
           ) : null}
           {numbers ? (
@@ -265,6 +317,7 @@ export function PlayTable() {
               Priority: {game.players[game.priority].name}.
             </p>
           )}
+          <p className="play-log">{game.log[0]}</p>
 
           {game.check ? (
             <div>
@@ -371,11 +424,10 @@ export function PlayTable() {
         </div>
 
         <Seat {...seatProps(0)} />
+      </motion.div>
       </div>
 
-      <p className="play-log">{game.log[0]}</p>
-      </div>
-
+      <HandRow edge="top" {...seatProps(1)} />
       <HandRow edge="bottom" {...seatProps(0)} />
 
       {discardSeat != null ? (
@@ -384,22 +436,26 @@ export function PlayTable() {
           cards={game.players[discardSeat].discard}
           onClose={() => setDiscardSeat(null)}
           onHover={showCard}
-          onLeave={() => setPreview(null)}
+          onLeave={() => {}}
         />
       ) : null}
-      {preview ? <HoverCard preview={preview} /> : null}
       {floaters.map((floater) => (
-        <span
+        <motion.span
           key={floater.id}
           className={`floater pointer-events-none fixed z-50 ${
             floater.tone === "hit" ? "text-red-400" : floater.tone === "heal" ? "text-emerald-400" : "text-orange-300"
           }`}
           style={{ left: floater.x, top: floater.y }}
+          initial={{ opacity: 0, y: 10, scale: 0.55, x: "-50%" }}
+          animate={{ opacity: [0, 1, 0], y: [10, -8, -52], scale: [0.55, 1.18, 1] }}
+          transition={{ duration: 0.86, times: [0, 0.18, 1], ease: "easeOut" }}
         >
           {floater.text}
-        </span>
+        </motion.span>
       ))}
     </div>
+    </LayoutGroup>
+    </MotionConfig>
   );
 }
 
@@ -420,7 +476,7 @@ function HandRow({
   canPlay,
   actions,
   onPlay,
-  onHover,
+  dealing,
   onLeave,
 }: {
   edge: "top" | "bottom";
@@ -434,21 +490,22 @@ function HandRow({
   canPlay: boolean;
   actions: Map<string, CardAction[]>;
   onPlay: (uid: string) => void;
-  onHover: (cardId: string, event: React.MouseEvent) => void;
+  dealing: Set<string>;
   onLeave: () => void;
 }) {
-  const handMid = (player.hand.length - 1) / 2;
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   return (
-    <div className={`hand-dock shrink-0 ${edge === "top" ? "hand-dock-top" : "hand-dock-bottom"}`}>
+    <div className={`hand-dock ${edge === "top" ? "hand-dock-top" : "hand-dock-bottom"}`}>
       {player.hand.map((card, index) => (
-        <BoardCard
+        <HandCard
           key={card.uid}
           seat={seat}
-          zone="hand"
           card={card}
-          fan={(index - handMid) * 4}
-          stack={index + 1}
-          zoomOrigin={edge === "bottom" ? "bottom center" : "top center"}
+          index={index}
+          count={player.hand.length}
+          hoveredIndex={hoveredIndex}
+          edge={edge}
+          setHoveredIndex={setHoveredIndex}
           attack={card.uid === attackUid}
           impact={card.uid === hotUid}
           actions={actions.get(card.uid) ?? []}
@@ -456,11 +513,120 @@ function HandRow({
           selectable={mulligan}
           selected={mulliganPicks.includes(card.uid)}
           note={mulligan && mulliganPicks.includes(card.uid) ? "Mulligan" : undefined}
+          deal={dealing.has(card.uid)}
           onToggle={() => onToggleMulligan(card.uid)}
           onPlay={() => onPlay(card.uid)}
-          onHover={onHover}
           onLeave={onLeave}
         />
+      ))}
+    </div>
+  );
+}
+
+function HandCard({
+  seat,
+  card,
+  index,
+  count,
+  hoveredIndex,
+  edge,
+  setHoveredIndex,
+  attack,
+  impact,
+  actions,
+  playable,
+  selectable,
+  selected,
+  note,
+  deal,
+  onToggle,
+  onPlay,
+  onLeave,
+}: {
+  seat: SeatIndex;
+  card: Instance;
+  index: number;
+  count: number;
+  hoveredIndex: number | null;
+  edge: "top" | "bottom";
+  setHoveredIndex: (index: number | null | ((current: number | null) => number | null)) => void;
+  attack: boolean;
+  impact: boolean;
+  actions: CardAction[];
+  playable: boolean;
+  selectable: boolean;
+  selected: boolean;
+  note?: string;
+  deal: boolean;
+  onToggle: () => void;
+  onPlay: () => void;
+  onLeave: () => void;
+}) {
+  const printed = getCard(card.cardId);
+  const target = handTarget(index, count, hoveredIndex, edge);
+  const ring = attack
+    ? "ring-2 ring-orange-300"
+    : selected
+      ? "ring-2 ring-amber-300"
+      : selectable
+        ? "ring-2 ring-amber-300/40"
+        : "";
+  return (
+    <div
+      className="hand-slot"
+      style={{ zIndex: target.zIndex }}
+      onMouseEnter={() => {
+        setHoveredIndex(index);
+        onLeave();
+      }}
+      onMouseLeave={() => setHoveredIndex((current) => (current === index ? null : current))}
+      onClick={() => {
+        if (selectable) {
+          onToggle();
+        } else if (playable) {
+          onPlay();
+        }
+      }}
+    >
+      <button
+        type="button"
+        aria-label={printed?.name ?? card.cardId}
+        disabled={!playable && !selectable}
+        onClick={selectable ? onToggle : onPlay}
+        className="hand-hit disabled:cursor-default"
+      />
+      <div data-uid={card.uid} data-seat={seat} data-zone="hand" className={`hand-zoom relative rounded-md ${ring}`}>
+        <motion.div
+          initial={deal ? { opacity: 0, scale: 0.6, x: 0, y: 0, rotate: target.rotate } : false}
+          animate={{ x: target.x, y: target.y, rotate: target.rotate, scale: target.scale, opacity: target.opacity }}
+          transition={handSpring}
+          style={{ originX: 0.5, originY: edge === "bottom" ? 1 : 0 }}
+        >
+          <CardFace name={printed?.name ?? card.cardId} imageUrl={printed?.imageUrl} dim={false} />
+          {note ? (
+            <span className="absolute inset-x-0 bottom-0 rounded-b-md bg-black/75 py-0.5 text-center text-[10px] uppercase tracking-wide text-zinc-200">
+              {note}
+            </span>
+          ) : null}
+          {impact ? (
+            <motion.span
+              className="pointer-events-none absolute inset-0 rounded-md"
+              initial={{ opacity: 0.85 }}
+              animate={{ opacity: 0 }}
+              transition={{ duration: 0.62, ease: "easeOut" }}
+            />
+          ) : null}
+        </motion.div>
+      </div>
+      {actions.map((action) => (
+        <button
+          key={action.key}
+          type="button"
+          onClick={action.onClick}
+          className={`card-action mt-1 w-full rounded px-1.5 py-1 text-left text-[11px] font-semibold leading-snug ${action.className}`}
+        >
+          {action.label}
+        </button>
       ))}
     </div>
   );
@@ -478,6 +644,9 @@ function Seat({
   commits,
   onToggleCommit,
   onOpenDiscard,
+  zoomedUid,
+  onZoom,
+  dealing,
   onHover,
   onLeave,
 }: {
@@ -492,6 +661,9 @@ function Seat({
   commits: string[];
   onToggleCommit: (uid: string) => void;
   onOpenDiscard: () => void;
+  zoomedUid: string | null;
+  onZoom: (uid: string) => void;
+  dealing: Set<string>;
   onHover: (cardId: string, event: React.MouseEvent) => void;
   onLeave: () => void;
 }) {
@@ -518,6 +690,9 @@ function Seat({
               attack={card.uid === attackUid}
               impact={card.uid === hotUid}
               actions={actions.get(card.uid) ?? []}
+              zoomed={zoomedUid === card.uid}
+              onZoom={() => onZoom(card.uid)}
+              deal={dealing.has(card.uid)}
               onHover={onHover}
               onLeave={onLeave}
             />
@@ -558,6 +733,9 @@ function Seat({
                 selectable={commitIds.has(card.uid)}
                 selected={commits.includes(card.uid)}
                 onToggle={() => onToggleCommit(card.uid)}
+                zoomed={zoomedUid === card.uid}
+                onZoom={() => onZoom(card.uid)}
+                deal={dealing.has(card.uid)}
                 onHover={onHover}
                 onLeave={onLeave}
               />
@@ -568,6 +746,9 @@ function Seat({
                 seat={seat}
                 zone="momentum"
                 card={card}
+                zoomed={zoomedUid === card.uid}
+                onZoom={() => onZoom(card.uid)}
+                deal={dealing.has(card.uid)}
                 onHover={onHover}
                 onLeave={onLeave}
               />
@@ -604,9 +785,8 @@ function BoardCard({
   seat,
   zone,
   card,
-  fan,
-  stack = 1,
-  zoomOrigin,
+  zoomed = false,
+  onZoom,
   attack = false,
   impact = false,
   note,
@@ -617,15 +797,16 @@ function BoardCard({
   selected = false,
   onPlay,
   onToggle,
+  deal = false,
   onHover,
   onLeave,
 }: {
   seat: SeatIndex;
   zone: string;
   card: Instance;
-  fan?: number;
-  stack?: number;
-  zoomOrigin?: string;
+  zoomed?: boolean;
+  onZoom?: () => void;
+  deal?: boolean;
   attack?: boolean;
   impact?: boolean;
   note?: string;
@@ -647,69 +828,60 @@ function BoardCard({
       : selectable
         ? "ring-2 ring-amber-300/40"
         : "";
-  return (
-    <div
-      className={fan != null ? "hand-slot" : "board-card w-28"}
-      style={fan != null ? ({ "--stack": stack } as React.CSSProperties) : undefined}
-      onMouseEnter={(event) => {
-        if (fan != null) {
-          onLeave();
-          return;
-        }
-        onHover(card.cardId, event);
-      }}
-      onMouseMove={(event) => {
-        if (fan == null) {
-          onHover(card.cardId, event);
-        }
-      }}
-      onMouseLeave={onLeave}
-    >
-      {fan != null ? (
-        <button
-          type="button"
-          aria-label={printed?.name ?? card.cardId}
-          disabled={!playable && !selectable}
-          onClick={selectable ? onToggle : onPlay}
-          className="hand-hit disabled:cursor-default"
+  const face = (
+    <>
+      <CardFace name={printed?.name ?? card.cardId} imageUrl={printed?.imageUrl} dim={false} />
+      {note ? (
+        <span className="absolute inset-x-0 bottom-0 rounded-b-md bg-black/75 py-0.5 text-center text-[10px] uppercase tracking-wide text-zinc-200">
+          {note}
+        </span>
+      ) : null}
+      {impact ? (
+        <motion.span
+          className="pointer-events-none absolute inset-0 rounded-md"
+          initial={{ boxShadow: "0 0 0 0 rgba(251,146,60,0.85)" }}
+          animate={{ boxShadow: "0 0 0 18px rgba(251,146,60,0)" }}
+          transition={{ duration: 0.62, ease: "easeOut" }}
         />
       ) : null}
-      {fan != null ? (
-        <div
+    </>
+  );
+  return (
+    <div
+      className={`board-card w-28${zoomed ? " is-zoomed" : ""}`}
+      onMouseEnter={(event) => onHover(card.cardId, event)}
+      onMouseMove={(event) => onHover(card.cardId, event)}
+      onMouseLeave={onLeave}
+    >
+        <motion.div
+          layoutId={card.uid}
+          transition={layoutMove}
           data-uid={card.uid}
           data-seat={seat}
           data-zone={zone}
-          style={{ "--fan": `${fan}deg`, "--zoom-origin": zoomOrigin ?? "bottom center" } as React.CSSProperties}
-          className={`hand-zoom relative rounded-md ${ring} ${impact ? "card-impact" : ""}`}
+          className={`card-hitbox relative ${committed ? "h-16 w-[5.6rem]" : "w-16"} ${ring}`}
         >
-          <CardFace name={printed?.name ?? card.cardId} imageUrl={printed?.imageUrl} dim={false} />
-          {note ? (
-            <span className="absolute inset-x-0 bottom-0 rounded-b-md bg-black/75 py-0.5 text-center text-[10px] uppercase tracking-wide text-zinc-200">
-              {note}
+          <motion.button
+            type="button"
+            aria-label={printed?.name ?? card.cardId}
+            initial={deal ? { opacity: 0.2, scale: 0.45 } : false}
+            animate={{ opacity: 1, scale: zoomed ? 2 : 1 }}
+            transition={cardZoom}
+            onClick={() => {
+              onZoom?.();
+              if (selectable) {
+                onToggle?.();
+              } else if (playable) {
+                onPlay?.();
+              }
+            }}
+            className={`block h-full w-full rounded-md ${playable || selectable ? "" : "cursor-default"}`}
+          >
+            <span className={committed ? "absolute left-1/2 top-1/2 block h-[155%] w-auto -translate-x-1/2 -translate-y-1/2 rotate-90" : "block"}>
+              {face}
             </span>
-          ) : null}
-        </div>
-      ) : (
-        <button
-          type="button"
-          data-uid={card.uid}
-          data-seat={seat}
-          data-zone={zone}
-          aria-label={printed?.name ?? card.cardId}
-          disabled={!playable && !selectable}
-          onClick={selectable ? onToggle : onPlay}
-          className={`card-hitbox relative block rounded-md disabled:cursor-default ${committed ? "h-16 w-[5.6rem]" : "w-16"} ${ring} ${impact ? "card-impact" : ""}`}
-        >
-          <span className={committed ? "absolute left-1/2 top-1/2 block h-[155%] w-auto -translate-x-1/2 -translate-y-1/2 rotate-90" : "block"}>
-            <CardFace name={printed?.name ?? card.cardId} imageUrl={printed?.imageUrl} dim={false} />
-            {note ? (
-              <span className="absolute inset-x-0 bottom-0 rounded-b-md bg-black/75 py-0.5 text-center text-[10px] uppercase tracking-wide text-zinc-200">
-                {note}
-              </span>
-            ) : null}
-          </span>
-        </button>
-      )}
+          </motion.button>
+        </motion.div>
       {actions.map((action) => (
         <button
           key={action.key}
@@ -755,22 +927,36 @@ function CharacterCard({
   onHover: (cardId: string, event: React.MouseEvent) => void;
   onLeave: () => void;
 }) {
+  const [raised, setRaised] = useState(false);
   const ring = selected ? "ring-2 ring-amber-300" : selectable ? "ring-2 ring-amber-300/40" : "";
-  const pulse = lifeTone === "heal" ? "life-heal" : lifeTone === "hit" ? "life-hit" : "";
+  const glow =
+    lifeTone === "heal"
+      ? ["0 0 0 0 rgba(74,222,128,0.8)", "0 0 0 16px rgba(74,222,128,0)"]
+      : lifeTone === "hit"
+        ? ["0 0 0 0 rgba(248,113,113,0.9)", "0 0 0 16px rgba(248,113,113,0)"]
+        : "0 0 0 0 rgba(0,0,0,0)";
   return (
     <div
       data-character={seat}
       className="h-full w-auto"
-      onMouseEnter={(event) => onHover(cardId, event)}
+      onMouseEnter={(event) => {
+        setRaised(true);
+        onHover(cardId, event);
+      }}
       onMouseMove={(event) => onHover(cardId, event)}
-      onMouseLeave={onLeave}
+      onMouseLeave={() => {
+        setRaised(false);
+        onLeave();
+      }}
     >
-      <button
+      <motion.button
         type="button"
         aria-label={name}
         disabled={!selectable}
         onClick={onToggle}
-        className={`relative block rounded-md disabled:cursor-default ${committed ? "h-20 w-28" : "w-20"} ${ring} ${pulse}`}
+        animate={{ scale: raised ? 2 : 1, boxShadow: glow }}
+        transition={cardZoom}
+        className={`relative block rounded-md disabled:cursor-default ${committed ? "h-20 w-28" : "w-20"} ${ring}`}
       >
         <span className={committed ? "absolute left-1/2 top-1/2 block h-[155%] w-auto -translate-x-1/2 -translate-y-1/2 rotate-90" : "block"}>
           <CardFace name={name} imageUrl={imageUrl} dim={false} />
@@ -778,7 +964,7 @@ function CharacterCard({
         <span className="absolute inset-x-0 bottom-0 z-10 rounded-b-md bg-black/75 py-0.5 text-center text-[10px] text-zinc-100">
           {health}/{maxHealth}
         </span>
-      </button>
+      </motion.button>
       {actions.map((action) => (
         <button
           key={action.key}
@@ -795,7 +981,7 @@ function CharacterCard({
 
 function DeckPile({ seat, count }: { seat: SeatIndex; count: number }) {
   return (
-    <div data-deck={seat} className="relative h-full w-full" aria-label={`${count} cards in deck`}>
+    <div data-deck={seat} className="pile-face relative" aria-label={`${count} cards in deck`}>
       <div className="absolute inset-0 translate-x-1 translate-y-1 rounded-md bg-amber-950 ring-1 ring-amber-100/15" />
       <div className="absolute inset-0 translate-x-0.5 translate-y-0.5 rounded-md bg-amber-900 ring-1 ring-amber-100/20" />
       <div className="absolute inset-0 grid place-items-center rounded-md bg-gradient-to-br from-amber-600 to-amber-950 text-xs font-bold text-amber-50 ring-1 ring-amber-100/40">
@@ -822,8 +1008,10 @@ function DiscardPile({
   const printed = getCard(top.cardId);
   const name = printed?.name ?? top.cardId;
   return (
-    <button
+    <motion.button
       type="button"
+      layoutId={top.uid}
+      transition={layoutMove}
       data-uid={top.uid}
       data-seat={seat}
       data-zone="discard"
@@ -832,13 +1020,13 @@ function DiscardPile({
       onMouseEnter={(event) => onHover(top.cardId, event)}
       onMouseMove={(event) => onHover(top.cardId, event)}
       onMouseLeave={onLeave}
-      className="board-card relative block w-full"
+      className="pile-face board-card relative block"
     >
       <CardFace name={name} imageUrl={printed?.imageUrl} dim={false} />
       <span className="absolute right-1 top-1 rounded bg-black/80 px-1 text-[10px] font-semibold text-zinc-100">
         {cards.length}
       </span>
-    </button>
+    </motion.button>
   );
 }
 
@@ -924,26 +1112,3 @@ function CardFace({ name, imageUrl, dim }: { name: string; imageUrl?: string; di
   );
 }
 
-function HoverCard({ preview }: { preview: Preview }) {
-  const width = 256;
-  const height = Math.round((width * 7) / 5);
-  const gap = 12;
-  const roomRight = preview.right + gap + width <= window.innerWidth - 8;
-  const roomLeft = preview.left - gap - width >= 8;
-  let left = roomRight ? preview.right + gap : preview.left - gap - width;
-  let top = Math.min(Math.max(preview.top, 8), window.innerHeight - height - 8);
-  if (!roomRight && !roomLeft) {
-    left = Math.min(Math.max(preview.left, 8), window.innerWidth - width - 8);
-    top = Math.max(8, preview.top - height - gap);
-  }
-  return (
-    <div className="pointer-events-none fixed z-[80] w-64" style={{ left, top }}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={preview.card.imageUrl}
-        alt={preview.card.name}
-        className="aspect-[5/7] w-full rounded-md bg-black/40 object-contain shadow-2xl"
-      />
-    </div>
-  );
-}

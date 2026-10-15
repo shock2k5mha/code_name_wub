@@ -14,10 +14,10 @@ const links = [
 
 export function SiteHeader() {
   return (
-    <header className="border-b border-white/10 bg-black/40 backdrop-blur">
+    <header className="relative z-40 border-b border-white/10 bg-black/40 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-6 px-4 py-4">
         <Link href="/" className="font-semibold tracking-tight text-amber-200">
-          WUB Hub
+          Project Infinity
         </Link>
         <div className="flex items-center gap-6">
           <nav className="flex gap-5 text-sm text-zinc-300">

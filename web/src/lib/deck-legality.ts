@@ -30,7 +30,10 @@ function combinedCounts(main: CardCount[], side: CardCount[]): Map<string, numbe
 
 function sharesPrimary(cardId: string, primary: SymbolName): boolean {
   const card = getCard(cardId);
-  return Boolean(card?.symbols.includes(primary));
+  if (!card) {
+    return false;
+  }
+  return card.symbols.includes(primary) || (card.attunedSymbols ?? []).includes(primary);
 }
 
 export function checkDeckLegality(deck: DeckPayload): LegalityCheck[] {
@@ -45,7 +48,7 @@ export function checkDeckLegality(deck: DeckPayload): LegalityCheck[] {
     .map((entry) => getCard(entry.id))
     .filter((card): card is NonNullable<typeof card> => Boolean(card));
   const symbolOffenders = symbolReady
-    ? listed.filter((card) => !card.symbols.includes(primary))
+    ? listed.filter((card) => !sharesPrimary(card.id, primary))
     : [];
 
   const characterOk = Boolean(character && character.type === "character");
