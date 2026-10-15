@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { LayoutGroup, MotionConfig, motion } from "motion/react";
 import { deriveEffects, placeFloaters, type Floater } from "@/components/board-motion";
 import { DRILL_PLAYER, DRILL_RIVAL } from "@/lib/game/demo";
+import type { CardCount } from "@/lib/types";
 import {
   apply,
   attackNumbers,
@@ -15,11 +17,21 @@ import {
   legalBlocks,
   legalEnhances,
   legalResponsePlays,
+  type DeckLoad,
   type GameState,
   type Seat as SeatIndex,
 } from "@/lib/game/engine";
 type Player = GameState["players"][number];
 type Instance = Player["hand"][number];
+
+export type SavedDeck = {
+  id: string;
+  name: string;
+  characterId: string;
+  characterName: string;
+  imageUrl: string;
+  main: CardCount[];
+};
 
 type CardAction = {
   key: string;
@@ -70,8 +82,14 @@ function visibleCardIds(game: GameState): string[] {
   return ids;
 }
 
-export function PlayTable() {
+function loadOf(deck: SavedDeck): DeckLoad {
+  return { name: deck.name, characterId: deck.characterId, main: deck.main };
+}
+
+export function PlayTable({ decks, signedIn }: { decks: SavedDeck[]; signedIn: boolean }) {
   const [game, setGame] = useState<GameState | null>(null);
+  const [deckId, setDeckId] = useState(decks.find((deck) => deck.characterId)?.id ?? "");
+  const [match, setMatch] = useState<{ hero: DeckLoad; rival: DeckLoad } | null>(null);
   const [commits, setCommits] = useState<string[]>([]);
   const [mulliganPicks, setMulliganPicks] = useState<string[]>([]);
   const [floaters, setFloaters] = useState<Floater[]>([]);
@@ -82,6 +100,11 @@ export function PlayTable() {
   const pending = useRef(game);
 
   function showCard() {}
+
+  function begin(hero: DeckLoad, rival: DeckLoad, drill: boolean) {
+    setMatch({ hero, rival });
+    act(drill ? createEnhanceDrill(hero, rival) : createGame(hero, rival, 0));
+  }
 
   function act(next: GameState) {
     pending.current = game;
@@ -132,32 +155,87 @@ export function PlayTable() {
     seen.current = new Set(liveKey ? liveKey.split("\n") : []);
   }, [liveKey]);
 
+  const chosen = decks.find((deck) => deck.id === deckId);
+  const ready = Boolean(chosen?.characterId && chosen.main.some((entry) => entry.count > 0));
+
   if (!game) {
     return (
       <div>
         <p className="text-sm uppercase tracking-[0.2em] text-amber-300/80">Play test</p>
         <h1 className="mt-2 text-3xl font-semibold text-white">Play table</h1>
         <p className="mt-3 max-w-2xl text-sm text-zinc-400">
-          The drill puts Scout&apos;s Downtime in hand. Playing it opens a response
-          window that can gain 1 health. Positional Advantage has two Blitzes that
-          resolve one at a time before any Enhance. Privileged Upbringing is ready
-          after that. The full opening follows setup, choosing cards to mulligan, and
-          the first-turn attack restriction.
+          Choose one of your saved decks. You play that character and main deck. The
+          rival is still the drill opponent.
         </p>
+        {decks.length > 0 ? (
+          <div className="mt-6 flex flex-wrap items-end gap-4">
+            {chosen?.imageUrl ? (
+              // Preview is hosted by UVS Ultra.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={chosen.imageUrl}
+                alt={chosen.characterName}
+                className="h-40 w-28 rounded-md bg-black/40 object-contain"
+              />
+            ) : null}
+            <label className="flex min-w-64 flex-col gap-1 text-xs uppercase tracking-wide text-zinc-400">
+              Your deck
+              <select
+                value={deckId}
+                onChange={(event) => setDeckId(event.target.value)}
+                className="rounded-md border border-white/10 bg-black/40 px-3 py-2 text-sm normal-case tracking-normal text-white"
+              >
+                {decks.map((deck) => (
+                  <option key={deck.id} value={deck.id}>
+                    {deck.name}
+                    {deck.characterName ? ` · ${deck.characterName}` : " · no character"}
+                  </option>
+                ))}
+              </select>
+              {chosen?.characterName ? (
+                <span className="normal-case tracking-normal text-zinc-500">{chosen.characterName}</span>
+              ) : (
+                <span className="normal-case tracking-normal text-rose-300">
+                  This deck needs a starting character.
+                </span>
+              )}
+            </label>
+          </div>
+        ) : (
+          <p className="mt-6 max-w-xl text-sm text-zinc-400">
+            {signedIn ? (
+              <>
+                You have not saved a deck yet.{" "}
+                <Link href="/builder" className="text-amber-200 hover:text-amber-100">
+                  Build one
+                </Link>{" "}
+                before starting a game.
+              </>
+            ) : (
+              <>
+                <Link href="/login" className="text-amber-200 hover:text-amber-100">
+                  Sign in
+                </Link>{" "}
+                to play one of your decks.
+              </>
+            )}
+          </p>
+        )}
         <div className="mt-6 flex flex-wrap gap-3">
           <button
             type="button"
-            onClick={() => act(createEnhanceDrill(DRILL_PLAYER, DRILL_RIVAL))}
-            className="rounded-md bg-amber-300 px-4 py-2 text-sm font-semibold text-zinc-950"
+            disabled={!ready || !chosen}
+            onClick={() => chosen && begin(loadOf(chosen), DRILL_RIVAL, false)}
+            className="rounded-md bg-amber-300 px-4 py-2 text-sm font-semibold text-zinc-950 disabled:opacity-40"
           >
-            Start enhance drill
+            Start game
           </button>
           <button
             type="button"
-            onClick={() => act(createGame(DRILL_PLAYER, DRILL_RIVAL, 0))}
+            onClick={() => begin(DRILL_PLAYER, DRILL_RIVAL, true)}
             className="rounded-md border border-white/15 px-4 py-2 text-sm text-zinc-100"
           >
-            Start a full opening
+            Start enhance drill
           </button>
         </div>
       </div>
@@ -268,10 +346,12 @@ export function PlayTable() {
         </h1>
         <button
           type="button"
-          onClick={() => act(createGame(DRILL_PLAYER, DRILL_RIVAL, 0))}
+          onClick={() =>
+            act(createGame(match?.hero ?? DRILL_PLAYER, match?.rival ?? DRILL_RIVAL, 0))
+          }
           className="text-sm text-zinc-400 hover:text-white"
         >
-          Reset drill
+          Reset game
         </button>
       </div>
 
@@ -564,13 +644,7 @@ function HandCard({
 }) {
   const printed = getCard(card.cardId);
   const target = handTarget(index, count, hoveredIndex, edge);
-  const ring = attack
-    ? "ring-2 ring-orange-300"
-    : selected
-      ? "ring-2 ring-amber-300"
-      : selectable
-        ? "ring-2 ring-amber-300/40"
-        : "";
+  const ring = attack ? "ring-2 ring-orange-300" : selected ? "ring-2 ring-amber-300" : "";
   return (
     <div
       className="hand-slot"
