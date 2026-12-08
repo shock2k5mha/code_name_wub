@@ -2,14 +2,29 @@
  * Sign in. The session cookie is written by the login server action.
  */
 
+import { Suspense } from "react";
 import Link from "next/link";
+import { connection } from "next/server";
 import { AuthForm } from "@/components/AuthForm";
 
-export default async function LoginPage({
+export default function LoginPage({
   searchParams,
 }: {
   searchParams: Promise<{ next?: string }>;
 }) {
+  return (
+    <Suspense fallback={<p className="text-sm text-zinc-500">Loading sign in…</p>}>
+      <LoginForm searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function LoginForm({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  await connection();
   const { next } = await searchParams;
   return (
     <div className="mx-auto max-w-md">
