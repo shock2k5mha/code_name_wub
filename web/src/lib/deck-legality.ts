@@ -9,7 +9,7 @@
  */
 
 import { getCard } from "@/lib/cards";
-import type { CardCount, DeckPayload, LegalityCheck, SymbolName } from "@/lib/types";
+import { SYMBOLS, type Card, type CardCount, type DeckPayload, type LegalityCheck, type SymbolName } from "@/lib/types";
 
 export const MIN_MAIN = 60;
 export const MAX_COPIES = 4;
@@ -26,6 +26,33 @@ function combinedCounts(main: CardCount[], side: CardCount[]): Map<string, numbe
     counts.set(entry.id, (counts.get(entry.id) ?? 0) + entry.count);
   }
   return counts;
+}
+
+/** Printed resource symbols plus attuned symbols. */
+export function resourceSymbols(card: Card): SymbolName[] {
+  return [...new Set([...(card.symbols ?? []), ...(card.attunedSymbols ?? [])])];
+}
+
+/**
+ * Symbols that make this deck legal. Empty when the character is missing
+ * or no one symbol covers the character and every card. An empty deck
+ * is viable on every resource symbol printed on the character.
+ */
+export function viableDeckSymbols(deck: DeckPayload): SymbolName[] {
+  const character = getCard(deck.characterId);
+  if (!character || character.type !== "character") {
+    return [];
+  }
+  const cards = [...deck.main, ...deck.side]
+    .map((entry) => getCard(entry.id))
+    .filter((card): card is Card => Boolean(card));
+  const onCharacter = new Set(resourceSymbols(character));
+  return SYMBOLS.filter((symbol) => {
+    if (!onCharacter.has(symbol)) {
+      return false;
+    }
+    return cards.every((card) => resourceSymbols(card).includes(symbol));
+  });
 }
 
 function sharesPrimary(cardId: string, primary: SymbolName): boolean {
@@ -112,7 +139,6 @@ export function checkDeckLegality(deck: DeckPayload): LegalityCheck[] {
 export function isLegal(deck: DeckPayload): boolean {
   return checkDeckLegality(deck).every((check) => check.ok);
 }
-
 /**
  * TODO: Fold this into checkDeckLegality. A card can also be legal if it
  * matches a symbol printed on the starting character, even when that is
@@ -124,3 +150,4 @@ export function hasAttunedSymbol(
 ): boolean {
   return cardSymbols.some((symbol) => characterSymbols.includes(symbol));
 }
+

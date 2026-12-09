@@ -9,6 +9,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cards, catalogKeywords, filterCards, getSets, type CardFilters } from "@/lib/cards";
+import { keywordRule } from "@/lib/game/keyword-rules";
+import type { PrintedKeyword } from "@/lib/types";
 import { typeAccent, typeLabel } from "@/lib/format";
 import type { Card } from "@/lib/types";
 
@@ -486,7 +488,7 @@ const STATS: { key: NumberStat; label: string; signed?: boolean }[] = [
   { key: "handSize", label: "Hand size" },
 ];
 
-function CardDetail({ card, onClose }: { card: Card; onClose: () => void }) {
+export function CardDetail({ card, onClose }: { card: Card; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -569,6 +571,9 @@ function CardDetail({ card, onClose }: { card: Card; onClose: () => void }) {
             {card.attunedSymbols?.length ? (
               <Detail label="Attuned" value={card.attunedSymbols.join(", ")} />
             ) : null}
+            {card.keywords?.length ? (
+              <Detail label="Keywords" value={card.keywords.map(keywordLabel).join(", ")} />
+            ) : null}
             {card.traits?.length ? (
               <Detail label="Traits" value={card.traits.join(", ")} />
             ) : null}
@@ -585,6 +590,16 @@ function CardDetail({ card, onClose }: { card: Card; onClose: () => void }) {
       </div>
     </dialog>
   );
+}
+
+function keywordLabel(keyword: PrintedKeyword): string {
+  const name = keyword.deadlock ? `Deadlock ${keyword.name}` : keyword.name;
+  const rating = keyword.rating != null ? `: ${keyword.rating}` : "";
+  const requirement = keyword.requirement ? ` (${keyword.requirement})` : "";
+  const rule = keywordRule(keyword.name);
+  const kind = rule ? rule.kind[0].toUpperCase() + rule.kind.slice(1) : "";
+  const printed = `${name}${rating}${requirement}`;
+  return kind ? `${printed} · ${kind}` : printed;
 }
 
 function Detail({ label, value }: { label: string; value: string }) {

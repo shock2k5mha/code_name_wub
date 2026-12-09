@@ -9,7 +9,7 @@
 
 import type { CardType } from "@/lib/types";
 
-export type GameEventType = "played" | "blocked" | "damage-taken" | "health-changed" | "check-failed" | "check-passed" | "discarded" | "drawn" | "moved" | "played-another" | "built-foundation" | "built-asset" | "built-backup" | "played-attack" | "played-foundation" | "played-action" | "left-card-pool" | "entered-card-pool" | "entered-stage" | "entered-hand" | "entered-discard-pile" | "entered-deck" | "entered-rfg";
+export type GameEventType = "played" | "blocked" | "before-damage" | "damage-taken" | "health-changed" | "check-failed" | "check-passed" | "discarded" | "drawn" | "moved" | "played-another" | "built-foundation" | "built-asset" | "built-backup" | "played-attack" | "played-foundation" | "played-action" | "left-card-pool" | "entered-card-pool" | "entered-stage" | "entered-hand" | "entered-discard-pile" | "entered-deck" | "entered-rfg";
 
 export type ResponseTrigger = {
   event: GameEventType;
@@ -24,19 +24,31 @@ export type ResponseTrigger = {
   trait?: string;
   /** The ability's card has to be in this zone. */
   zone?: "cardPool" | "stage" | "hand";
+  /** The other player caused the event. */
+  rival?: boolean;
 };
 
 export type ResponseResult =
   | { type: "health"; amount: number }
   | { type: "clear-self" }
   | { type: "next-attack-damage"; amount: number }
-  | { type: "build-armor" };
+  | { type: "build-armor" }
+  | { type: "breaker"; rating: number }
+  | { type: "deflect"; rating: number };
+
+/** An enhance the keyword itself grants, instead of a printed speed and damage change. */
+export type EnhanceGrant =
+  | { type: "stun"; rating: number }
+  | { type: "powerful"; rating: number }
+  | { type: "ex"; rating: number };
 
 type AbilityBase = {
   id: string;
   cardId: string;
   /** Commit the card this ability is printed on. */
   commitSelf: boolean;
+  /** Playable only while the rival has 11 or more foundations. */
+  deadlock?: boolean;
   text: string;
 };
 
@@ -47,7 +59,7 @@ export type BlitzResult =
 
 export type EncodedAbility = AbilityBase &
   (
-    | { kind: "enhance"; speed: number; damage: number }
+    | { kind: "enhance"; speed: number; damage: number; grant?: EnhanceGrant }
     | { kind: "response"; trigger: ResponseTrigger; result: ResponseResult }
     | { kind: "blitz"; result: BlitzResult }
   );

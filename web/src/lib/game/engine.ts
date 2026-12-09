@@ -12,6 +12,12 @@ import {
   type EncodedAbility,
   type ResponseResult,
 } from "@/lib/game/abilities";
+import {
+  desperationDifficulty,
+  enhanceGrants,
+  liveKeyword,
+  responseGrants,
+} from "@/lib/game/keyword-grants";
 import { getCard } from "@/lib/cards";
 import type { Card, CardCount } from "@/lib/types";
 
@@ -33,6 +39,8 @@ export type CardInstance = {
   uid: string;
   cardId: string;
   committed: boolean;
+  /** Committed by a Stun effect. Cleared when the card readies. */
+  stunned: boolean;
   dealtDamage: boolean;
   speedMod: number;
   damageMod: number;
@@ -75,12 +83,25 @@ export type GameEvent =
       cardType: Card["type"];
     }
   | { type: "blocked"; seat: Seat; uid: string; cardId: string }
+  | { type: "before-damage"; seat: Seat; uid: string; cardId: string }
   | { type: "damage-taken"; seat: Seat; amount: number }
   | { type: "health-changed"; seat: Seat; amount: number }
   | { type: "check-failed"; seat: Seat; kind: "play" | "block"; cardId: string };
 
 /** Where the game goes when a response window closes. */
-type Resume = "enhance" | "combat" | "window" | "end-combat" | "damage";
+type Resume = "enhance" | "combat" | "window" | "end-combat" | "begin-damage" | "damage";
+
+export type PendingChoice =
+  | { type: "stun"; seat: Seat; count: number }
+  | {
+      type: "momentum";
+      seat: Seat;
+      stat: "speed" | "damage";
+      rating: number;
+      max: number;
+      abilityId: string;
+      uid: string;
+    };
 
 type ResponseFrame = {
   event: GameEvent;
@@ -104,6 +125,12 @@ export type GameState = {
   usedAbilities: string[];
   /** Damage waiting for the next attack each seat plays. */
   nextAttackDamage: [number, number];
+  /** Added to that player's next check to play a card. Negative makes the check harder. */
+  playCheckMod: [number, number];
+  /** The attack that already had a Deflect played against it. */
+  deflectedAttackUid: string | null;
+  /** A keyword cost or result waiting for the player to choose. */
+  choice: PendingChoice | null;
   log: string[];
   winner: Seat | null;
   mulliganSeat: Seat;
@@ -120,6 +147,8 @@ export type GameAction =
   | { type: "fail-check" }
   | { type: "pass" }
   | { type: "enhance"; abilityId: string; uid: string }
+  | { type: "stun"; uids: string[] }
+  | { type: "spend-momentum"; count: number }
   | { type: "blitz"; abilityId: string; uid: string }
   | { type: "response"; abilityId: string; uid: string }
   | { type: "block"; uid: string }
@@ -144,6 +173,7 @@ function instance(cardId: string): CardInstance {
     uid: nextUid(),
     cardId,
     committed: false,
+    stunned: false,
     dealtDamage: false,
     speedMod: 0,
     damageMod: 0,
@@ -262,6 +292,24 @@ export function attackNumbers(state: GameState): { speed: number; damage: number
   };
 }
 
+/** Continuous keywords on the current attack that change how it plays. */
+export function attackLabels(state: GameState): string[] {
+  const attack = attackOf(state);
+  const printed = attack ? cardOf(attack) : undefined;
+  if (!printed) {
+    return [];
+  }
+  const rivalFoundations = foundationCount(state.players[rival(state.active)]);
+  const labels: string[] = [];
+  if (liveKeyword(printed, "Throw", rivalFoundations)) {
+    labels.push("Throw");
+  }
+  if (liveKeyword(printed, "Flash", rivalFoundations)) {
+    labels.push("Flash");
+  }
+  return labels;
+}
+
 function blockIsValid(attackZone: Zone, blockZone: Zone): boolean {
   if (attackZone === "mid") {
     return true;
@@ -284,23 +332,28 @@ function beginTurn(state: GameState) {
 
 function clearPool(state: GameState) {
   const player = state.players[state.active];
-  const leftover: CardInstance[] = [];
+  const built: string[] = [];
+  const discarded: string[] = [];
   for (const card of player.cardPool) {
     const printed = cardOf(card);
-    if (printed?.type === "foundation" || printed?.type === "asset") {
+    const name = printed?.name ?? "a card";
+    if (printed?.type === "foundation" || printed?.type === "asset" || printed?.type === "backup") {
       card.committed = false;
+      card.stunned = false;
       player.stage.push(card);
+      built.push(name);
       continue;
     }
-    if (printed?.type === "attack" && card.dealtDamage) {
-      card.committed = false;
-      player.momentum.push(card);
-      continue;
-    }
-    leftover.push(card);
+    player.discard.push(card);
+    discarded.push(name);
   }
-  player.discard.push(...leftover);
   player.cardPool = [];
+  if (built.length > 0) {
+    log(state, `builds ${built.join(", ")}.`);
+  }
+  if (discarded.length > 0) {
+    log(state, `discards ${discarded.join(", ")}.`);
+  }
 }
 
 function finishTurn(state: GameState) {
@@ -366,10 +419,19 @@ function startEnhance(state: GameState) {
     state.step = "blitz";
     return;
   }
-  state.step = "enhance";
+  openEnhancePriority(state);
 }
 
 function openEnhancePriority(state: GameState) {
+  const attack = attackOf(state);
+  const printed = attack ? cardOf(attack) : undefined;
+  const rivalFoundations = foundationCount(state.players[rival(state.active)]);
+  if (liveKeyword(printed, "Flash", rivalFoundations)) {
+    state.step = "block";
+    state.passed = false;
+    log(state, "Flash skips the Enhance step.");
+    return;
+  }
   state.step = "enhance";
   state.priority = state.active;
   state.passed = false;
@@ -386,6 +448,10 @@ function applyResume(state: GameState, resume: Resume) {
   }
   if (resume === "end-combat") {
     endCombat(state);
+    return;
+  }
+  if (resume === "begin-damage") {
+    beginDamage(state);
     return;
   }
   if (resume === "damage") {
@@ -412,7 +478,7 @@ export type ResponseChoice = {
 function triggerMatches(
   ability: EncodedAbility & { kind: "response" },
   event: GameEvent,
-  source: { uid: string; zone: "stage" | "cardPool" | "character" },
+  source: { uid: string; zone: "stage" | "cardPool" | "character" | "hand" },
   owner: Seat,
 ): boolean {
   const trigger = ability.trigger;
@@ -422,10 +488,16 @@ function triggerMatches(
   if (trigger.you && event.seat !== owner) {
     return false;
   }
+  if (trigger.rival && event.seat === owner) {
+    return false;
+  }
   if (trigger.zone && trigger.zone !== source.zone) {
     return false;
   }
-  const causedBy = event.type === "played" || event.type === "blocked" ? event.uid : null;
+  const causedBy =
+    event.type === "played" || event.type === "blocked" || event.type === "before-damage"
+      ? event.uid
+      : null;
   if (trigger.self && source.uid !== causedBy) {
     return false;
   }
@@ -436,7 +508,10 @@ function triggerMatches(
     return false;
   }
   if (trigger.trait) {
-    const cardId = event.type === "played" || event.type === "blocked" ? event.cardId : "";
+    const cardId =
+      event.type === "played" || event.type === "blocked" || event.type === "before-damage"
+        ? event.cardId
+        : "";
     const traits = getCard(cardId)?.traits ?? [];
     if (!traits.includes(trigger.trait)) {
       return false;
@@ -447,14 +522,11 @@ function triggerMatches(
 
 /** In-play responses whose trigger matches this event. */
 export function legalResponses(state: GameState, event: GameEvent): ResponseChoice[] {
-  const listening = responsesFor(event.type);
-  if (listening.length === 0) {
-    return [];
-  }
   const choices: ResponseChoice[] = [];
+  const attack = attackOf(state);
   for (const seat of [0, 1] as const) {
     const player = state.players[seat];
-    const sources: { uid: string; cardId: string; committed: boolean; zone: "stage" | "cardPool" | "character" }[] = [
+    const sources: { uid: string; cardId: string; committed: boolean; zone: "stage" | "cardPool" | "character" | "hand" }[] = [
       ...player.stage.map((card) => ({
         uid: card.uid,
         cardId: card.cardId,
@@ -467,6 +539,12 @@ export function legalResponses(state: GameState, event: GameEvent): ResponseChoi
         committed: card.committed,
         zone: "cardPool" as const,
       })),
+      ...player.hand.map((card) => ({
+        uid: card.uid,
+        cardId: card.cardId,
+        committed: false,
+        zone: "hand" as const,
+      })),
       {
         uid: `character-${seat}`,
         cardId: player.characterId,
@@ -478,11 +556,26 @@ export function legalResponses(state: GameState, event: GameEvent): ResponseChoi
       if (source.committed) {
         continue;
       }
+      const printed = getCard(source.cardId);
+      const listening = [
+        ...responsesFor(event.type).filter(
+          (ability): ability is EncodedAbility & { kind: "response" } =>
+            ability.kind === "response" && ability.cardId === source.cardId,
+        ),
+        ...(printed ? responseGrants(printed).filter((ability) => ability.trigger.event === event.type) : []),
+      ];
       for (const ability of listening) {
-        if (ability.kind !== "response" || ability.cardId !== source.cardId) {
+        if (state.usedAbilities.includes(ability.id + source.uid)) {
           continue;
         }
-        if (state.usedAbilities.includes(ability.id + source.uid)) {
+        if (ability.deadlock && foundationCount(state.players[rival(seat)]) <= 10) {
+          continue;
+        }
+        if (
+          ability.result.type === "deflect" &&
+          attack &&
+          state.deflectedAttackUid === attack.uid
+        ) {
           continue;
         }
         if (ability.result.type === "build-armor" && !armorFoundationInDiscard(player)) {
@@ -494,7 +587,7 @@ export function legalResponses(state: GameState, event: GameEvent): ResponseChoi
         choices.push({
           ability,
           uid: source.uid,
-          name: getCard(source.cardId)?.name ?? source.cardId,
+          name: printed?.name ?? source.cardId,
           seat,
         });
       }
@@ -580,6 +673,19 @@ function grantHealth(state: GameState, seat: Seat, amount: number) {
   emit(state, { type: "health-changed", seat, amount }, "window");
 }
 
+function beginDamage(state: GameState) {
+  const attack = attackOf(state);
+  if (!attack) {
+    applyDamage(state);
+    return;
+  }
+  emit(
+    state,
+    { type: "before-damage", seat: state.active, uid: attack.uid, cardId: attack.cardId },
+    "damage",
+  );
+}
+
 function applyDamage(state: GameState) {
   const numbers = attackNumbers(state);
   const defender = state.players[rival(state.active)];
@@ -589,8 +695,9 @@ function applyDamage(state: GameState) {
     return;
   }
   let damage = numbers.damage;
+  const throwLive = liveKeyword(cardOf(attack), "Throw", foundationCount(defender));
   if (state.blockResult === "complete") {
-    damage = 0;
+    damage = throwLive ? Math.ceil(numbers.damage / 2) : 0;
   } else if (state.blockResult === "partial") {
     damage = Math.ceil(numbers.damage / 2);
   }
@@ -619,6 +726,10 @@ function applyDamage(state: GameState) {
 
 function isFoundation(card: CardInstance): boolean {
   return cardOf(card)?.type === "foundation";
+}
+
+function foundationCount(player: PlayerState): number {
+  return player.stage.filter(isFoundation).length;
 }
 
 function readyCommitters(state: GameState, seat: Seat): { uid: string; name: string }[] {
@@ -723,14 +834,29 @@ export function legalEnhances(state: GameState): { ability: EncodedAbility; uid:
     if (card.committed) {
       continue;
     }
-    for (const ability of abilitiesFor(card.cardId)) {
+    const printed = cardOf(card);
+    const asAttack = attack?.uid === card.uid;
+    const abilities = [
+      ...abilitiesFor(card.cardId),
+      ...(printed ? enhanceGrants(printed, asAttack) : []),
+    ];
+    for (const ability of abilities) {
       if (ability.kind !== "enhance" || state.usedAbilities.includes(ability.id + card.uid)) {
+        continue;
+      }
+      if (ability.deadlock && foundationCount(state.players[rival(state.priority)]) <= 10) {
+        continue;
+      }
+      if (
+        (ability.grant?.type === "powerful" || ability.grant?.type === "ex") &&
+        player.momentum.length < 1
+      ) {
         continue;
       }
       choices.push({
         ability,
         uid: card.uid,
-        name: cardOf(card)?.name ?? card.cardId,
+        name: printed?.name ?? card.cardId,
       });
     }
   }
@@ -776,6 +902,9 @@ export function createGame(first: DeckLoad, second: DeckLoad, firstSeat: Seat = 
     check: null,
     usedAbilities: [],
     nextAttackDamage: [0, 0],
+    playCheckMod: [0, 0],
+    deflectedAttackUid: null,
+    choice: null,
     log: ["Both players draw their opening hands. Mulligan, starting with the first player."],
     winner: null,
     mulliganSeat: firstSeat,
@@ -835,6 +964,16 @@ export function apply(current: GameState, action: GameAction): GameState {
   }
   const state = clone(current);
 
+  if (state.choice) {
+    if (state.choice.type === "stun" && action.type === "stun") {
+      return applyStun(state, action.uids);
+    }
+    if (state.choice.type === "momentum" && action.type === "spend-momentum") {
+      return applySpendMomentum(state, action.count);
+    }
+    return current;
+  }
+
   if (action.type === "mulligan" || action.type === "keep") {
     return applyMulligan(state, action.type, action.type === "mulligan" ? action.uids : []);
   }
@@ -886,7 +1025,7 @@ export function apply(current: GameState, action: GameAction): GameState {
   if (action.type === "skip-block") {
     state.blockResult = "none";
     log(state, "the attack is not blocked.");
-    applyDamage(state);
+    beginDamage(state);
     return state;
   }
   if (action.type === "end-combat") {
@@ -945,6 +1084,7 @@ function applyContinue(state: GameState): GameState {
     player.characterCommitted = false;
     for (const card of player.stage) {
       card.committed = false;
+      card.stunned = false;
     }
     log(state, "readies.");
     state.step = "draw";
@@ -984,10 +1124,25 @@ function applyPlay(state: GameState, uid: string): GameState {
     log(state, "has no cards left to check.");
     return state;
   }
-  const difficulty = (printed.difficulty ?? 0) + progressive(player);
+  const replaced = desperationDifficulty(
+    printed,
+    player.health,
+    player.maxHealth,
+    foundationCount(state.players[rival(state.active)]),
+  );
+  const difficulty = (replaced ?? printed.difficulty ?? 0) + progressive(player);
+  const modifier = state.playCheckMod[state.active];
+  state.playCheckMod[state.active] = 0;
+  const value = checked.value + modifier;
   takeFrom(player.hand, uid);
-  logCheck(state, checked, difficulty);
-  if (checked.value >= difficulty) {
+  if (replaced != null) {
+    log(state, `Desperation sets the difficulty to ${replaced}.`);
+  }
+  if (modifier !== 0) {
+    log(state, `the check gets ${modifier}.`);
+  }
+  logCheck(state, { checked: checked.checked, value }, difficulty);
+  if (value >= difficulty) {
     succeedPlay(state, card);
     return state;
   }
@@ -997,7 +1152,7 @@ function applyPlay(state: GameState, uid: string): GameState {
     kind: "play",
     difficulty,
     checkedUid: checked.checked.uid,
-    checkValue: checked.value,
+    checkValue: value,
   };
   player.removed.push(card);
   return state;
@@ -1082,7 +1237,7 @@ function applyFail(state: GameState): GameState {
   log(state, "fails the check.");
   if (kind === "block") {
     state.blockResult = "none";
-    applyDamage(state);
+    beginDamage(state);
     return state;
   }
   emit(state, { type: "check-failed", seat, kind: "play", cardId }, "end-combat");
@@ -1119,7 +1274,10 @@ function applyResponse(state: GameState, original: GameState, abilityId: string,
   }
   const owner = state.players[choice.seat];
   const characterUid = `character-${choice.seat}`;
-  const source = uid === characterUid ? null : findIn(owner.stage, uid) ?? findIn(owner.cardPool, uid);
+  const source =
+    uid === characterUid
+      ? null
+      : findIn(owner.stage, uid) ?? findIn(owner.cardPool, uid) ?? findIn(owner.hand, uid);
   if (uid !== characterUid && !source) {
     return original;
   }
@@ -1165,6 +1323,29 @@ function resolveResponse(state: GameState, seat: Seat, uid: string, result: Resp
     log(state, `the next attack gets ${result.amount} damage.`, rivalSeat);
     return;
   }
+  if (result.type === "breaker") {
+    const rivalSeat = rival(seat);
+    state.playCheckMod[rivalSeat] -= result.rating;
+    log(
+      state,
+      `the next check to play a card gets -${result.rating}.`,
+      rivalSeat,
+    );
+    return;
+  }
+  if (result.type === "deflect") {
+    const player = state.players[seat];
+    const card = takeFrom(player.hand, uid);
+    const attack = attackOf(state);
+    if (!card || !attack) {
+      return;
+    }
+    player.cardPool.push(card);
+    attack.damageMod -= result.rating;
+    state.deflectedAttackUid = attack.uid;
+    log(state, `the attack gets -${result.rating} damage.`, state.active);
+    return;
+  }
   const player = state.players[seat];
   const index = player.discard.findIndex((card) => {
     const printed = cardOf(card);
@@ -1193,14 +1374,53 @@ function applyEnhance(state: GameState, abilityId: string, uid: string): GameSta
   if (!source || !attack || source.uid !== uid || choice.ability.kind !== "enhance") {
     return state;
   }
+  if (choice.ability.deadlock && foundationCount(state.players[rival(state.priority)]) <= 10) {
+    return state;
+  }
+  const grant = choice.ability.grant;
+  if (grant?.type === "stun") {
+    state.usedAbilities.push(choice.ability.id + uid);
+    log(state, `plays ${choice.ability.text}`);
+    const rivalSeat = rival(state.priority);
+    const ready = readyFoundations(state, rivalSeat);
+    if (ready.length <= grant.rating) {
+      stunFoundations(state, ready);
+      passEnhance(state);
+      return state;
+    }
+    state.choice = { type: "stun", seat: rivalSeat, count: grant.rating };
+    return state;
+  }
+  if (grant?.type === "powerful" || grant?.type === "ex") {
+    const momentum = owner.momentum.length;
+    if (momentum < 1) {
+      return state;
+    }
+    log(state, `plays ${choice.ability.text}`);
+    if (momentum === 1) {
+      spendMomentum(state, owner, 1, attack, grant.type === "powerful" ? "damage" : "speed", grant.rating);
+      state.usedAbilities.push(choice.ability.id + uid);
+      passEnhance(state);
+      return state;
+    }
+    state.choice = {
+      type: "momentum",
+      seat: state.priority,
+      stat: grant.type === "powerful" ? "damage" : "speed",
+      rating: grant.rating,
+      max: momentum,
+      abilityId: choice.ability.id,
+      uid,
+    };
+    return state;
+  }
   if (choice.ability.commitSelf) {
     source.committed = true;
   }
   attack.speedMod += choice.ability.speed;
   attack.damageMod += choice.ability.damage;
   state.usedAbilities.push(choice.ability.id + uid);
-  state.passed = false;
-  state.priority = rival(state.priority);
+  passEnhance(state);
   log(state, `plays ${choice.ability.text}`);
   return state;
 }
@@ -1268,16 +1488,100 @@ function resolveBlock(state: GameState, card: CardInstance): GameState {
   emit(
     state,
     { type: "blocked", seat: rival(state.active), uid: card.uid, cardId: card.cardId },
-    "damage",
+    "begin-damage",
   );
   return state;
 }
 
 export function commitOptions(state: GameState): { uid: string; name: string }[] {
+  if (state.choice?.type === "stun") {
+    return readyFoundations(state, state.choice.seat).map((card) => ({
+      uid: card.uid,
+      name: cardOf(card)?.name ?? card.cardId,
+    }));
+  }
   if (!state.check) {
     return [];
   }
   return readyCommitters(state, state.check.seat);
+}
+
+function readyFoundations(state: GameState, seat: Seat): CardInstance[] {
+  return state.players[seat].stage.filter((card) => !card.committed && isFoundation(card));
+}
+
+function stunFoundations(state: GameState, cards: CardInstance[]) {
+  for (const card of cards) {
+    card.committed = true;
+    card.stunned = true;
+  }
+  const names = cards.map((card) => cardOf(card)?.name ?? "a foundation");
+  log(
+    state,
+    names.length > 0 ? `stuns ${names.join(", ")}.` : "has no foundation to stun.",
+    state.choice?.type === "stun" ? state.choice.seat : rival(state.priority),
+  );
+}
+
+function passEnhance(state: GameState) {
+  state.passed = false;
+  state.priority = rival(state.priority);
+}
+
+function applyStun(state: GameState, uids: string[]): GameState {
+  const choice = state.choice;
+  if (!choice || choice.type !== "stun") {
+    return state;
+  }
+  const unique = [...new Set(uids)];
+  if (unique.length !== choice.count) {
+    log(state, `must stun exactly ${choice.count} foundations.`, choice.seat);
+    return state;
+  }
+  const ready = readyFoundations(state, choice.seat);
+  const chosen = unique.map((uid) => ready.find((card) => card.uid === uid));
+  if (chosen.some((card) => !card)) {
+    log(state, "can only stun ready foundations.", choice.seat);
+    return state;
+  }
+  stunFoundations(state, chosen.filter((card): card is CardInstance => Boolean(card)));
+  state.choice = null;
+  state.priority = choice.seat;
+  state.passed = false;
+  return state;
+}
+
+function spendMomentum(
+  state: GameState,
+  player: PlayerState,
+  count: number,
+  attack: CardInstance,
+  stat: "speed" | "damage",
+  rating: number,
+) {
+  const spent = player.momentum.splice(0, count);
+  player.discard.push(...spent);
+  const bonus = count * rating;
+  if (stat === "speed") {
+    attack.speedMod += bonus;
+  } else {
+    attack.damageMod += bonus;
+  }
+  log(state, `discards ${count} momentum. The attack gets +${bonus} ${stat}.`);
+}
+
+function applySpendMomentum(state: GameState, count: number): GameState {
+  const choice = state.choice;
+  const attack = attackOf(state);
+  if (!choice || choice.type !== "momentum" || !attack || count < 1 || count > choice.max) {
+    return state;
+  }
+  const player = state.players[choice.seat];
+  spendMomentum(state, player, count, attack, choice.stat, choice.rating);
+  state.usedAbilities.push(choice.abilityId + choice.uid);
+  state.choice = null;
+  passEnhance(state);
+  return state;
 }
 
 export { getCard };

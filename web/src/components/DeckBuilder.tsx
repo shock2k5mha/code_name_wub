@@ -7,9 +7,10 @@
  * The bottom bar stays on screen.
  */
 
-import { useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { CardDetail } from "@/components/CardLibrary";
 import { cards as catalog, filterCards, type CardFilters } from "@/lib/cards";
-import { checkDeckLegality, MAX_COPIES } from "@/lib/deck-legality";
+import { checkDeckLegality, MAX_COPIES, resourceSymbols, viableDeckSymbols } from "@/lib/deck-legality";
 import { typeAccent, typeFill, typeLabel } from "@/lib/format";
 import type { Card, CardCount, CardType, DeckPayload, SymbolName } from "@/lib/types";
 
@@ -73,6 +74,7 @@ export function DeckBuilder({ initial }: { initial?: Draft }) {
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [saveError, setSaveError] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
+  const [detail, setDetail] = useState<Card | null>(null);
   const deckId = useRef(initial?.id);
   const saveQueue = useRef(Promise.resolve());
   const draftRef = useRef<DeckPayload>({
@@ -91,14 +93,6 @@ export function DeckBuilder({ initial }: { initial?: Draft }) {
   const pool = useMemo(() => {
     const matched = filterCards(toCardFilters(query, filters));
     return matched.filter((card) => {
-      if (
-        card.type !== "character" &&
-        primarySymbol &&
-        !card.symbols.includes(primarySymbol) &&
-        !(card.attunedSymbols ?? []).includes(primarySymbol)
-      ) {
-        return false;
-      }
       if (!matchesCompare(card.speed, filters.speed)) {
         return false;
       }
@@ -113,7 +107,15 @@ export function DeckBuilder({ initial }: { initial?: Draft }) {
       }
       return true;
     });
-  }, [query, filters, primarySymbol]);
+  }, [query, filters]);
+
+  useEffect(() => {
+    const viable = viableDeckSymbols(draftRef.current);
+    if (viable.length === 0 || viable.includes(draftRef.current.primarySymbol as SymbolName)) {
+      return;
+    }
+    commit({ primarySymbol: viable[0] });
+  }, [characterId, main, side]);
 
   const catalogCards = useMemo(
     () =>
@@ -264,7 +266,7 @@ export function DeckBuilder({ initial }: { initial?: Draft }) {
                   }
                   className="rounded-md border border-white/10 bg-black/40 px-3 py-2 text-sm normal-case tracking-normal text-white"
                 >
-                  {character.symbols.map((symbol) => (
+                  {(viableDeckSymbols(draft).length > 0 ? viableDeckSymbols(draft) : resourceSymbols(character)).map((symbol) => (
                     <option key={symbol} value={symbol}>
                       {symbol}
                     </option>
@@ -345,6 +347,11 @@ export function DeckBuilder({ initial }: { initial?: Draft }) {
               <button
                 type="button"
                 onClick={() => addCard(card)}
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  setPreview(null);
+                  setDetail(card);
+                }}
                 onMouseEnter={(event) => showPreview(card, event)}
                 onMouseMove={(event) => showPreview(card, event)}
                 onMouseLeave={() => setPreview(null)}
@@ -384,7 +391,8 @@ export function DeckBuilder({ initial }: { initial?: Draft }) {
         </div>
       </div>
 
-      {preview ? <Blowup preview={preview} /> : null}
+      {preview && !detail ? <Blowup preview={preview} /> : null}
+      {detail ? <CardDetail card={detail} onClose={() => setDetail(null)} /> : null}
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { DRILL_PLAYER, DRILL_RIVAL } from "@/lib/game/demo";
 import type { CardCount } from "@/lib/types";
 import {
   apply,
+  attackLabels,
   attackNumbers,
   commitOptions,
   createEnhanceDrill,
@@ -86,9 +87,74 @@ function loadOf(deck: SavedDeck): DeckLoad {
   return { name: deck.name, characterId: deck.characterId, main: deck.main };
 }
 
+function deckReady(deck: SavedDeck | undefined): boolean {
+  return Boolean(deck?.characterId && deck.main.some((entry) => entry.count > 0));
+}
+
+function defaultDeckId(decks: SavedDeck[], skipId = ""): string {
+  return (
+    decks.find((deck) => deckReady(deck) && deck.id !== skipId)?.id ??
+    decks.find((deck) => deck.id !== skipId)?.id ??
+    ""
+  );
+}
+
+function DeckChoice({
+  label,
+  decks,
+  deckId,
+  onChange,
+}: {
+  label: string;
+  decks: SavedDeck[];
+  deckId: string;
+  onChange: (id: string) => void;
+}) {
+  const chosen = decks.find((deck) => deck.id === deckId);
+  return (
+    <div className="flex items-end gap-4">
+      {chosen?.imageUrl ? (
+        // Preview is hosted by UVS Ultra.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={chosen.imageUrl}
+          alt={chosen.characterName}
+          className="h-40 w-28 rounded-md bg-black/40 object-contain"
+        />
+      ) : null}
+      <label className="flex min-w-64 flex-col gap-1 text-xs uppercase tracking-wide text-zinc-400">
+        {label}
+        <select
+          value={deckId}
+          onChange={(event) => onChange(event.target.value)}
+          className="rounded-md border border-white/10 bg-black/40 px-3 py-2 text-sm normal-case tracking-normal text-white"
+        >
+          {decks.map((deck) => (
+            <option key={deck.id} value={deck.id}>
+              {deck.name}
+              {deck.characterName ? ` · ${deck.characterName}` : " · no character"}
+            </option>
+          ))}
+        </select>
+        {chosen?.characterName ? (
+          <span className="normal-case tracking-normal text-zinc-500">{chosen.characterName}</span>
+        ) : (
+          <span className="normal-case tracking-normal text-rose-300">
+            This deck needs a starting character.
+          </span>
+        )}
+      </label>
+    </div>
+  );
+}
+
 export function PlayTable({ decks, signedIn }: { decks: SavedDeck[]; signedIn: boolean }) {
   const [game, setGame] = useState<GameState | null>(null);
-  const [deckId, setDeckId] = useState(decks.find((deck) => deck.characterId)?.id ?? "");
+  const [deckId, setDeckId] = useState(() => defaultDeckId(decks));
+  const [rivalId, setRivalId] = useState(() => {
+    const first = defaultDeckId(decks);
+    return defaultDeckId(decks, first) || first;
+  });
   const [match, setMatch] = useState<{ hero: DeckLoad; rival: DeckLoad } | null>(null);
   const [commits, setCommits] = useState<string[]>([]);
   const [mulliganPicks, setMulliganPicks] = useState<string[]>([]);
@@ -156,7 +222,8 @@ export function PlayTable({ decks, signedIn }: { decks: SavedDeck[]; signedIn: b
   }, [liveKey]);
 
   const chosen = decks.find((deck) => deck.id === deckId);
-  const ready = Boolean(chosen?.characterId && chosen.main.some((entry) => entry.count > 0));
+  const rival = decks.find((deck) => deck.id === rivalId);
+  const ready = deckReady(chosen) && deckReady(rival);
 
   if (!game) {
     return (
@@ -164,42 +231,12 @@ export function PlayTable({ decks, signedIn }: { decks: SavedDeck[]; signedIn: b
         <p className="text-sm uppercase tracking-[0.2em] text-amber-300/80">Play test</p>
         <h1 className="mt-2 text-3xl font-semibold text-white">Play table</h1>
         <p className="mt-3 max-w-2xl text-sm text-zinc-400">
-          Choose one of your saved decks. You play that character and main deck. The
-          rival is still the drill opponent.
+          Choose a saved deck for each player. Player 1 goes first.
         </p>
         {decks.length > 0 ? (
-          <div className="mt-6 flex flex-wrap items-end gap-4">
-            {chosen?.imageUrl ? (
-              // Preview is hosted by UVS Ultra.
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={chosen.imageUrl}
-                alt={chosen.characterName}
-                className="h-40 w-28 rounded-md bg-black/40 object-contain"
-              />
-            ) : null}
-            <label className="flex min-w-64 flex-col gap-1 text-xs uppercase tracking-wide text-zinc-400">
-              Your deck
-              <select
-                value={deckId}
-                onChange={(event) => setDeckId(event.target.value)}
-                className="rounded-md border border-white/10 bg-black/40 px-3 py-2 text-sm normal-case tracking-normal text-white"
-              >
-                {decks.map((deck) => (
-                  <option key={deck.id} value={deck.id}>
-                    {deck.name}
-                    {deck.characterName ? ` · ${deck.characterName}` : " · no character"}
-                  </option>
-                ))}
-              </select>
-              {chosen?.characterName ? (
-                <span className="normal-case tracking-normal text-zinc-500">{chosen.characterName}</span>
-              ) : (
-                <span className="normal-case tracking-normal text-rose-300">
-                  This deck needs a starting character.
-                </span>
-              )}
-            </label>
+          <div className="mt-6 flex flex-wrap items-end gap-8">
+            <DeckChoice label="Player 1" decks={decks} deckId={deckId} onChange={setDeckId} />
+            <DeckChoice label="Player 2" decks={decks} deckId={rivalId} onChange={setRivalId} />
           </div>
         ) : (
           <p className="mt-6 max-w-xl text-sm text-zinc-400">
@@ -224,8 +261,8 @@ export function PlayTable({ decks, signedIn }: { decks: SavedDeck[]; signedIn: b
         <div className="mt-6 flex flex-wrap gap-3">
           <button
             type="button"
-            disabled={!ready || !chosen}
-            onClick={() => chosen && begin(loadOf(chosen), DRILL_RIVAL, false)}
+            disabled={!ready || !chosen || !rival}
+            onClick={() => chosen && rival && begin(loadOf(chosen), loadOf(rival), false)}
             className="rounded-md bg-amber-300 px-4 py-2 text-sm font-semibold text-zinc-950 disabled:opacity-40"
           >
             Start game
@@ -243,6 +280,7 @@ export function PlayTable({ decks, signedIn }: { decks: SavedDeck[]; signedIn: b
   }
 
   const numbers = attackNumbers(game);
+  const labels = attackLabels(game);
   const enhances = legalEnhances(game);
   const blitzes = legalBlitzes(game);
   const responses = legalResponsePlays(game);
@@ -324,7 +362,7 @@ export function PlayTable({ decks, signedIn }: { decks: SavedDeck[]; signedIn: b
       ),
     canPlay: canPlay && game.active === seat,
     actions,
-    commitIds: game.check?.seat === seat ? commitIds : new Set<string>(),
+    commitIds: game.check?.seat === seat || game.choice?.type === "stun" && game.choice.seat === seat ? commitIds : new Set<string>(),
     commits,
     onToggleCommit: toggleCommit,
     onPlay: (uid: string) => act(apply(game, { type: "play", uid })),
@@ -389,7 +427,8 @@ export function PlayTable({ decks, signedIn }: { decks: SavedDeck[]; signedIn: b
           ) : null}
           {numbers ? (
             <p className="text-sm text-orange-200">
-              Attack speed {numbers.speed}, damage {numbers.damage}, zone {numbers.zone}. Priority:{" "}
+              Attack speed {numbers.speed}, damage {numbers.damage}, zone {numbers.zone}
+              {labels.length > 0 ? ` · ${labels.join(" · ")}` : ""}. Priority:{" "}
               {game.players[game.priority].name}.
             </p>
           ) : (
@@ -397,7 +436,51 @@ export function PlayTable({ decks, signedIn }: { decks: SavedDeck[]; signedIn: b
               Priority: {game.players[game.priority].name}.
             </p>
           )}
+          {([0, 1] as const)
+            .filter((seat) => game.playCheckMod[seat] !== 0)
+            .map((seat) => (
+              <p key={seat} className="text-sm text-amber-200">
+                {game.players[seat].name}&apos;s next check to play a card gets {game.playCheckMod[seat]}.
+              </p>
+            ))}
           <p className="play-log">{game.log[0]}</p>
+
+          {game.choice?.type === "stun" ? (
+            <div>
+              <p className="font-semibold text-amber-100">
+                {game.players[game.choice.seat].name} chooses {game.choice.count} ready foundation
+                {game.choice.count === 1 ? "" : "s"} to stun.
+              </p>
+              <button
+                type="button"
+                disabled={commits.length !== game.choice.count}
+                onClick={() => act(apply(game, { type: "stun", uids: commits }))}
+                className="mt-2 rounded-md bg-amber-300 px-3 py-1.5 text-sm font-semibold text-zinc-950 disabled:opacity-40"
+              >
+                Stun selected
+              </button>
+            </div>
+          ) : null}
+
+          {game.choice?.type === "momentum" ? (
+            <div>
+              <p className="font-semibold text-amber-100">
+                Discard momentum. Each card gives +{game.choice.rating} {game.choice.stat}.
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {Array.from({ length: game.choice.max }, (_, index) => index + 1).map((count) => (
+                  <button
+                    key={count}
+                    type="button"
+                    onClick={() => act(apply(game, { type: "spend-momentum", count }))}
+                    className="rounded-md bg-amber-300 px-3 py-1.5 text-sm font-semibold text-zinc-950"
+                  >
+                    Discard {count}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
 
           {game.check ? (
             <div>
@@ -452,7 +535,7 @@ export function PlayTable({ decks, signedIn }: { decks: SavedDeck[]; signedIn: b
             </button>
           ) : null}
 
-          {game.step === "response" && !game.check ? (
+          {game.step === "response" && !game.check && !game.choice ? (
             <button
               type="button"
               onClick={() => act(apply(game, { type: "pass" }))}
@@ -462,7 +545,7 @@ export function PlayTable({ decks, signedIn }: { decks: SavedDeck[]; signedIn: b
             </button>
           ) : null}
 
-          {game.step === "blitz" && !game.check ? (
+          {game.step === "blitz" && !game.check && !game.choice ? (
             <button
               type="button"
               onClick={() => act(apply(game, { type: "pass" }))}
@@ -472,7 +555,7 @@ export function PlayTable({ decks, signedIn }: { decks: SavedDeck[]; signedIn: b
             </button>
           ) : null}
 
-          {game.step === "enhance" && !game.check ? (
+          {game.step === "enhance" && !game.check && !game.choice ? (
             <button
               type="button"
               onClick={() => act(apply(game, { type: "pass" }))}
@@ -482,7 +565,7 @@ export function PlayTable({ decks, signedIn }: { decks: SavedDeck[]; signedIn: b
             </button>
           ) : null}
 
-          {game.step === "block" && !game.check ? (
+          {game.step === "block" && !game.check && !game.choice ? (
             <button
               type="button"
               onClick={() => act(apply(game, { type: "skip-block" }))}
@@ -492,7 +575,7 @@ export function PlayTable({ decks, signedIn }: { decks: SavedDeck[]; signedIn: b
             </button>
           ) : null}
 
-          {game.step === "combat" && !game.check && game.winner == null ? (
+          {game.step === "combat" && !game.check && !game.choice && game.winner == null ? (
             <button
               type="button"
               onClick={() => act(apply(game, { type: "end-combat" }))}
@@ -794,39 +877,28 @@ function Seat({
               />
               <span className="mat-label">Character</span>
             </div>
-            {player.stage.map((card) => (
-              <BoardCard
-                key={card.uid}
-                seat={seat}
-                zone="stage"
-                card={card}
-                attack={card.uid === attackUid}
-                impact={card.uid === hotUid}
-                actions={actions.get(card.uid) ?? []}
-                committed={card.committed}
-                selectable={commitIds.has(card.uid)}
-                selected={commits.includes(card.uid)}
-                onToggle={() => onToggleCommit(card.uid)}
-                zoomed={zoomedUid === card.uid}
-                onZoom={() => onZoom(card.uid)}
-                deal={dealing.has(card.uid)}
-                onHover={onHover}
-                onLeave={onLeave}
-              />
-            ))}
-            {player.momentum.map((card) => (
-              <BoardCard
-                key={card.uid}
-                seat={seat}
-                zone="momentum"
-                card={card}
-                zoomed={zoomedUid === card.uid}
-                onZoom={() => onZoom(card.uid)}
-                deal={dealing.has(card.uid)}
-                onHover={onHover}
-                onLeave={onLeave}
-              />
-            ))}
+            <div className="mat-foundations">
+              {player.stage.map((card) => (
+                <BoardCard
+                  key={card.uid}
+                  seat={seat}
+                  zone="stage"
+                  card={card}
+                  attack={card.uid === attackUid}
+                  impact={card.uid === hotUid}
+                  actions={actions.get(card.uid) ?? []}
+                  committed={card.committed}
+                  selectable={commitIds.has(card.uid)}
+                  selected={commits.includes(card.uid)}
+                  onToggle={() => onToggleCommit(card.uid)}
+                  zoomed={zoomedUid === card.uid}
+                  onZoom={() => onZoom(card.uid)}
+                  deal={dealing.has(card.uid)}
+                  onHover={onHover}
+                  onLeave={onLeave}
+                />
+              ))}
+            </div>
             <span className="mat-label">Stage</span>
           </div>
           <div className="mat-side">
@@ -844,6 +916,12 @@ function Seat({
                 Discard pile
               </span>
             </div>
+            {player.momentum.length > 0 ? (
+              <div className="mat-pile">
+                <MomentumPile seat={seat} cards={player.momentum} onHover={onHover} onLeave={onLeave} />
+                <span className="mat-label">Momentum</span>
+              </div>
+            ) : null}
             <div className="mat-pile">
               <DeckPile seat={seat} count={player.deck.length} />
               <span className="mat-label">Deck</span>
@@ -1062,6 +1140,41 @@ function DeckPile({ seat, count }: { seat: SeatIndex; count: number }) {
         {count}
       </div>
     </div>
+  );
+}
+
+function MomentumPile({
+  seat,
+  cards,
+  onHover,
+  onLeave,
+}: {
+  seat: SeatIndex;
+  cards: Instance[];
+  onHover: (cardId: string, event: React.MouseEvent) => void;
+  onLeave: () => void;
+}) {
+  const top = cards[cards.length - 1];
+  const printed = getCard(top.cardId);
+  const name = printed?.name ?? top.cardId;
+  return (
+    <motion.div
+      layoutId={top.uid}
+      transition={layoutMove}
+      data-uid={top.uid}
+      data-seat={seat}
+      data-zone="momentum"
+      aria-label={`${name}, top of ${cards.length} in momentum`}
+      onMouseEnter={(event) => onHover(top.cardId, event)}
+      onMouseMove={(event) => onHover(top.cardId, event)}
+      onMouseLeave={onLeave}
+      className="pile-face board-card relative"
+    >
+      <CardFace name={name} imageUrl={printed?.imageUrl} dim={false} />
+      <span className="absolute right-1 top-1 rounded bg-black/80 px-1 text-[10px] font-semibold text-zinc-100">
+        {cards.length}
+      </span>
+    </motion.div>
   );
 }
 

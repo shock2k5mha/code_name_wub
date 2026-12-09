@@ -50,6 +50,16 @@ export const RARITIES = [
 ] as const;
 export type Rarity = (typeof RARITIES)[number];
 
+export type PrintedKeyword = {
+  name: string;
+  /** The number beside the keyword. "Stun: 2" has a rating of 2. */
+  rating?: number;
+  /** Printed as "Deadlock" in front of this keyword. */
+  deadlock?: boolean;
+  /** Extra printed requirement, such as Combo's "Weapon, Foundation". */
+  requirement?: string;
+};
+
 export type Card = {
   id: string;
   name: string;
@@ -64,6 +74,8 @@ export type Card = {
   /** Hosted on uvsultra.online. We do not store the image file. */
   imageUrl: string;
   traits?: string[];
+  /** Keyword abilities printed on the card, with their ratings. */
+  keywords?: PrintedKeyword[];
   /** Symbols printed as attuned (they still count toward the deck's primary symbol). */
   attunedSymbols?: SymbolName[];
   difficulty?: number;
