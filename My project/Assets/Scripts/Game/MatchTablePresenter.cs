@@ -34,20 +34,21 @@ namespace ProjectInfinity.Game
 
             if (characterZone != null && CardCatalog.TryGet(player.characterId, out var character))
             {
-                var cv = Spawn(character, faceUp: true);
+                var cv = Spawn(character, faceUp: true, uid: "character:" + player.characterId);
                 cv.SnapToZone(characterZone);
             }
 
-            // Deck stack (backs)
+            // Deck stack (backs) — top of deck is index 0
             if (deckZone != null)
             {
                 int show = Mathf.Min(8, player.deck.Count);
                 for (int i = 0; i < show; i++)
                 {
-                    if (!CardCatalog.TryGet(player.deck[player.deck.Count - 1 - i].cardId, out var data))
+                    var inst = player.deck[i];
+                    if (!CardCatalog.TryGet(inst.cardId, out var data))
                         continue;
-                    var cv = Spawn(data, faceUp: false);
-                    cv.SnapToZone(deckZone, new Vector3(0f, i * (CardDimensions.Thickness + 0.0008f), 0f));
+                    var cv = Spawn(data, faceUp: false, uid: inst.uid);
+                    cv.SnapToZone(deckZone, new Vector3(0f, (show - 1 - i) * (CardDimensions.Thickness + 0.0008f), 0f));
                 }
             }
 
@@ -56,7 +57,7 @@ namespace ProjectInfinity.Game
                 var top = player.discard[player.discard.Count - 1];
                 if (CardCatalog.TryGet(top.cardId, out var data))
                 {
-                    var cv = Spawn(data, faceUp: true);
+                    var cv = Spawn(data, faceUp: true, uid: top.uid);
                     cv.SnapToZone(discardZone);
                 }
             }
@@ -65,11 +66,12 @@ namespace ProjectInfinity.Game
             {
                 for (int i = 0; i < player.stage.Count; i++)
                 {
-                    if (!CardCatalog.TryGet(player.stage[i].cardId, out var data)) continue;
-                    var cv = Spawn(data, faceUp: true);
+                    var inst = player.stage[i];
+                    if (!CardCatalog.TryGet(inst.cardId, out var data)) continue;
+                    var cv = Spawn(data, faceUp: true, uid: inst.uid);
                     float x = -0.35f + i * (CardDimensions.Width * 1.1f);
-                    cv.SnapToZone(stageZone, new Vector3(x, 0f, player.stage[i].committed ? 0.08f : 0f),
-                        yawDegrees: player.stage[i].committed ? 90f : 0f);
+                    cv.SnapToZone(stageZone, new Vector3(x, 0f, inst.committed ? 0.08f : 0f),
+                        yawDegrees: inst.committed ? 90f : 0f);
                 }
             }
 
@@ -80,8 +82,9 @@ namespace ProjectInfinity.Game
                 float startX = n <= 1 ? 0f : -((n - 1) * spacing) * 0.5f;
                 for (int i = 0; i < n; i++)
                 {
-                    if (!CardCatalog.TryGet(player.cardPool[i].cardId, out var data)) continue;
-                    var cv = Spawn(data, faceUp: true);
+                    var inst = player.cardPool[i];
+                    if (!CardCatalog.TryGet(inst.cardId, out var data)) continue;
+                    var cv = Spawn(data, faceUp: true, uid: inst.uid);
                     cv.SnapToZone(poolZone, new Vector3(startX + i * spacing, 0f, 0f));
                 }
             }
@@ -94,8 +97,9 @@ namespace ProjectInfinity.Game
                 float startX = -((hn - 1) * spacing) * 0.5f;
                 for (int i = 0; i < hn; i++)
                 {
-                    if (!CardCatalog.TryGet(player.hand[i].cardId, out var data)) continue;
-                    var cv = Spawn(data, faceUp: faceHandUp);
+                    var inst = player.hand[i];
+                    if (!CardCatalog.TryGet(inst.cardId, out var data)) continue;
+                    var cv = Spawn(data, faceUp: faceHandUp, uid: inst.uid);
                     cv.transform.SetParent(side, false);
                     float tilt = (i - (hn - 1) * 0.5f) * 3.5f;
                     cv.transform.localPosition = new Vector3(startX + i * spacing, 0.06f, -0.72f);
@@ -105,9 +109,9 @@ namespace ProjectInfinity.Game
             }
         }
 
-        CardView Spawn(CardData data, bool faceUp)
+        CardView Spawn(CardData data, bool faceUp, string uid)
         {
-            var go = CardFactory.CreateRuntime(data, faceUp);
+            var go = CardFactory.CreateRuntime(data, faceUp, uid);
             var view = go.GetComponent<CardView>();
             _views.Add(view);
             return view;

@@ -16,6 +16,8 @@ namespace ProjectInfinity.Game
 
         public GameState State { get; private set; }
 
+        public void SetState(GameState state) => State = state;
+
         void Start()
         {
             if (rebuildOnStart) Rebuild();

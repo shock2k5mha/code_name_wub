@@ -8,6 +8,7 @@ namespace ProjectInfinity.Cards
     public class CardView : MonoBehaviour
     {
         public CardData Data { get; private set; }
+        public string InstanceUid { get; private set; }
         public bool FaceUp { get; private set; } = true;
         public ZoneMarker CurrentZone { get; private set; }
 
@@ -23,9 +24,10 @@ namespace ProjectInfinity.Cards
         public static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         public static readonly int BaseMapId = Shader.PropertyToID("_BaseMap");
 
-        public void Bind(CardData data, bool faceUp = true)
+        public void Bind(CardData data, bool faceUp = true, string instanceUid = null)
         {
             Data = data;
+            InstanceUid = instanceUid;
             gameObject.name = data != null ? $"Card_{data.id}" : "Card";
             SetFaceUp(faceUp);
 

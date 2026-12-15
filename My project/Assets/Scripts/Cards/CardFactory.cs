@@ -7,11 +7,11 @@ namespace ProjectInfinity.Cards
     {
         const string PrefabPath = "Assets/Prefabs/Cards/Card.prefab";
 
-        public static GameObject CreateRuntime(CardData data, bool faceUp = true)
+        public static GameObject CreateRuntime(CardData data, bool faceUp = true, string instanceUid = null)
         {
             var root = BuildMeshObject();
             var view = root.GetComponent<CardView>();
-            view.Bind(data, faceUp);
+            view.Bind(data, faceUp, instanceUid);
             return root;
         }
 
