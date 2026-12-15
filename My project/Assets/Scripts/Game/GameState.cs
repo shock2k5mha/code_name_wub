@@ -53,6 +53,17 @@ namespace ProjectInfinity.Game
     }
 
     [Serializable]
+    public class CheckState
+    {
+        public Seat seat;
+        public string cardUid;
+        public string kind; // "play" | "block"
+        public int difficulty;
+        public string checkedUid;
+        public int checkValue;
+    }
+
+    [Serializable]
     public class GameState
     {
         public PlayerState[] players = new PlayerState[2];
@@ -67,6 +78,9 @@ namespace ProjectInfinity.Game
         public Seat mulliganSeat;
         public bool firstPlayerMayMulliganAgain;
         public Seat? winner;
+        public string attackUid;
+        public string blockResult;
+        public CheckState check;
         public List<string> log = new();
         public List<GameAction> logActions = new();
     }
