@@ -8,7 +8,7 @@ namespace ProjectInfinity.Game
     /// <summary>
     /// Growing port of web/src/lib/game/engine.ts.
     /// Deck index 0 is the top (matches TS shift()).
-    /// Response windows / encoded abilities are stubbed (no-op pass-through).
+    /// Frozen-pool enhance / response / blitz abilities are live; stun choice UI is auto.
     /// </summary>
     public static class GameEngine
     {
@@ -45,8 +45,17 @@ namespace ProjectInfinity.Game
             if (action.type == GameActionType.FailCheck)
                 return ApplyFail(state);
 
-            if (action.type == GameActionType.Pass && state.step == Step.Enhance)
+            if (action.type == GameActionType.Enhance)
+                return ApplyEnhance(state, action.abilityId, action.uid);
+
+            if (action.type == GameActionType.Pass && state.step is Step.Enhance or Step.Blitz)
                 return ApplyEnhancePass(state);
+
+            if (action.type == GameActionType.Block)
+                return ApplyBlock(state, action.uid);
+
+            if (action.type == GameActionType.SkipBlock)
+                return ApplySkipBlock(state);
 
             if (action.type == GameActionType.EndCombat)
             {
@@ -251,6 +260,8 @@ namespace ProjectInfinity.Game
             var held = FindIn(player.removed, state.check.cardUid);
             if (held == null) return state;
             TakeFrom(player.removed, held.uid);
+            if (state.check.kind == "block")
+                return ResolveBlock(state, held);
             SucceedPlay(state, held);
             return state;
         }
@@ -265,33 +276,169 @@ namespace ProjectInfinity.Game
                 TakeFrom(player.removed, card.uid);
                 player.discard.Add(card);
             }
+            string kind = state.check.kind;
             state.check = null;
             Log(state, "fails the check.", state.active);
-            // Simplified: end combat after failed play check (skip response window).
+            if (kind == "block")
+            {
+                state.blockResult = "none";
+                BeginDamage(state);
+                return state;
+            }
             EndCombat(state);
+            return state;
+        }
+
+        static GameState ApplyEnhance(GameState state, string abilityId, string uid)
+        {
+            if (state.step != Step.Enhance || string.IsNullOrEmpty(abilityId))
+                return state;
+
+            var ability = Abilities.Get(abilityId);
+            if (ability == null)
+            {
+                foreach (var entry in LegalEnhances(state))
+                {
+                    if (entry.ability.id == abilityId)
+                    {
+                        ability = entry.ability;
+                        break;
+                    }
+                }
+            }
+            if (ability == null || ability.kind != AbilityKind.Enhance)
+                return state;
+
+            var seat = state.priority;
+            var player = state.players[(int)seat];
+            var source = FindEnhanceSource(state, seat, ability.cardId, uid);
+            if (source == null) return state;
+            if (state.usedAbilities.Contains(ability.id + ":" + source.uid)) return state;
+
+            if (ability.deadlock && FoundationCount(state.players[(int)Rival(seat)]) <= 10)
+                return state;
+
+            if (ability.commitSelf)
+            {
+                if (source.committed) return state;
+                source.committed = true;
+            }
+
+            var attack = AttackOf(state);
+            if (attack == null) return state;
+
+            attack.speedMod += ability.speed;
+            attack.damageMod += ability.damage;
+
+            if (ability.grant == EnhanceGrantType.Stun)
+            {
+                int count = ability.responseAmount;
+                AutoStun(state, Rival(seat), count);
+            }
+            else if (ability.grant is EnhanceGrantType.Powerful or EnhanceGrantType.Ex)
+            {
+                // Momentum spend deferred — treat rating as flat boost once for frozen pool simplicity
+                if (ability.grant == EnhanceGrantType.Powerful) attack.damageMod += ability.responseAmount;
+                else attack.speedMod += ability.responseAmount;
+            }
+
+            state.usedAbilities.Add(ability.id + ":" + source.uid);
+            state.passed = false;
+            Log(state, $"uses {ability.text}", seat);
             return state;
         }
 
         static GameState ApplyEnhancePass(GameState state)
         {
-            // Stub: no encoded abilities yet — two passes move to block, then auto-skip block → end combat.
+            var passer = state.priority;
             if (!state.passed)
             {
                 state.passed = true;
                 state.priority = Rival(state.priority);
-                Log(state, "passes Enhance.", state.priority == state.active ? Rival(state.active) : state.active);
+                Log(state, "passes Enhance.", passer);
                 return state;
             }
 
+            // Both sides passed
             state.step = Step.Block;
             state.passed = false;
+            state.priority = Rival(state.active);
             Log(state, "the Block step begins.");
-            // Auto skip-block for now (no AI / input yet)
+            return state;
+        }
+
+        static GameState ApplySkipBlock(GameState state)
+        {
+            if (state.step != Step.Block || state.check != null) return state;
             state.blockResult = "none";
             Log(state, "the attack is not blocked.");
-            // Simplified damage: apply printed damage then end combat
-            ApplySimpleDamage(state);
-            EndCombat(state);
+            BeginDamage(state);
+            return state;
+        }
+
+        static GameState ApplyBlock(GameState state, string uid)
+        {
+            if (state.step != Step.Block || state.check != null || string.IsNullOrEmpty(uid))
+                return state;
+
+            var rng = Rng(state);
+            var defenderSeat = Rival(state.active);
+            var defender = state.players[(int)defenderSeat];
+            var card = FindIn(defender.hand, uid);
+            if (card == null || !CardCatalog.TryGet(card.cardId, out var printed)) return state;
+
+            var numbers = AttackNumbers(state);
+            if (numbers == null) return state;
+            if (!BlockIsValid(numbers.Value.zone, printed.blockZone ?? "mid")) return state;
+
+            var checkedCard = CheckCard(defender, rng);
+            if (checkedCard == null)
+            {
+                Log(state, "has no cards left to check.", defenderSeat);
+                SaveRng(state, rng);
+                return state;
+            }
+
+            int difficulty = numbers.Value.speed + (printed.hasBlock ? printed.block : 0) + Progressive(defender);
+            TakeFrom(defender.hand, uid);
+            Log(state, $"checks a {checkedCard.Value.value} against block difficulty {difficulty}.", defenderSeat);
+
+            if (checkedCard.Value.value >= difficulty)
+            {
+                SaveRng(state, rng);
+                return ResolveBlock(state, card);
+            }
+
+            defender.removed.Add(card);
+            state.check = new CheckState
+            {
+                seat = defenderSeat,
+                cardUid = uid,
+                kind = "block",
+                difficulty = difficulty,
+                checkedUid = checkedCard.Value.checkedCard.uid,
+                checkValue = checkedCard.Value.value,
+            };
+            SaveRng(state, rng);
+            return state;
+        }
+
+        static GameState ResolveBlock(GameState state, CardInstance card)
+        {
+            var defender = state.players[(int)Rival(state.active)];
+            CardCatalog.TryGet(card.cardId, out var printed);
+            var numbers = AttackNumbers(state);
+            defender.cardPool.Add(card);
+            state.check = null;
+            string blockZone = printed?.blockZone ?? "mid";
+            bool matches = numbers == null || blockZone == numbers.Value.zone;
+            state.blockResult = matches ? "complete" : "partial";
+            Log(state, matches
+                ? $"{printed?.name ?? "The block"} completely blocks the attack."
+                : $"{printed?.name ?? "The block"} partially blocks the attack.",
+                Rival(state.active));
+            TryBlockedResponses(state, Rival(state.active), printed);
+            BeginDamage(state);
             return state;
         }
 
@@ -303,10 +450,27 @@ namespace ProjectInfinity.Game
             state.check = null;
             Log(state, $"plays {printed?.name ?? "a card"}.", state.active);
 
+            // Frozen-pool response: aot01-347 after playing foundation
+            TrySimplePlayResponses(state, card, printed);
+
             if (printed != null && string.Equals(printed.type, "attack", StringComparison.OrdinalIgnoreCase))
             {
                 state.attackUid = card.uid;
                 state.blockResult = null;
+                state.usedAbilities.Clear();
+                int waiting = state.nextAttackDamage[(int)state.active];
+                if (waiting != 0)
+                {
+                    card.damageMod += waiting;
+                    state.nextAttackDamage[(int)state.active] = 0;
+                    Log(state, $"the attack gets {waiting} damage.");
+                }
+                // Blitz step if attack has blitz abilities
+                var blitzes = Abilities.ForCard(card.cardId).Where(a => a.kind == AbilityKind.Blitz).ToList();
+                if (blitzes.Count > 0)
+                {
+                    ApplyBlitzes(state, card, blitzes);
+                }
                 state.step = Step.Enhance;
                 state.priority = state.active;
                 state.passed = false;
@@ -314,25 +478,298 @@ namespace ProjectInfinity.Game
             }
         }
 
-        static void ApplySimpleDamage(GameState state)
+        static void TrySimplePlayResponses(GameState state, CardInstance card, CardData printed)
         {
-            if (string.IsNullOrEmpty(state.attackUid)) return;
+            if (printed == null) return;
+            var player = state.players[(int)state.active];
+
+            // Responses on the card just played (e.g. aot01-347 health)
+            foreach (var ability in Abilities.ForCard(card.cardId))
+            {
+                if (ability.kind != AbilityKind.Response) continue;
+                if (ability.triggerEvent != "played") continue;
+                if (ability.triggerSelf && ability.triggerCardType != null &&
+                    !string.Equals(ability.triggerCardType, printed.type, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (ability.responseResult == ResponseResultType.Health)
+                {
+                    player.health = Math.Min(player.maxHealth, player.health + ability.responseAmount);
+                    Log(state, ability.text, state.active);
+                }
+            }
+
+            // Card-pool responses to playing another Punch (tk802-016 clear-self)
+            bool isPunch = printed.traits != null &&
+                printed.traits.Any(t => t.IndexOf("Punch", StringComparison.OrdinalIgnoreCase) >= 0);
+            if (!isPunch) return;
+
+            foreach (var poolCard in player.cardPool.ToList())
+            {
+                if (poolCard.uid == card.uid) continue;
+                foreach (var ability in Abilities.ForCard(poolCard.cardId))
+                {
+                    if (ability.kind != AbilityKind.Response) continue;
+                    if (ability.triggerEvent != "played") continue;
+                    if (!ability.triggerAnother || ability.triggerTrait == null) continue;
+                    if (ability.triggerTrait.IndexOf("Punch", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    if (ability.responseResult != ResponseResultType.ClearSelf) continue;
+                    TakeFrom(player.cardPool, poolCard.uid);
+                    player.discard.Add(poolCard);
+                    Log(state, ability.text, state.active);
+                }
+            }
+        }
+
+        static void TryBlockedResponses(GameState state, Seat seat, CardData blockPrinted)
+        {
+            if (blockPrinted == null) return;
+            bool isArmor = blockPrinted.traits != null &&
+                blockPrinted.traits.Any(t => t.IndexOf("Armor", StringComparison.OrdinalIgnoreCase) >= 0);
+            if (!isArmor) return;
+
+            var player = state.players[(int)seat];
+            foreach (var source in player.stage.Concat(player.hand).Concat(player.cardPool).ToList())
+            {
+                foreach (var ability in Abilities.ForCard(source.cardId))
+                {
+                    if (ability.kind != AbilityKind.Response) continue;
+                    if (ability.triggerEvent != "blocked") continue;
+                    if (ability.responseResult != ResponseResultType.NextAttackDamage) continue;
+                    if (ability.commitSelf)
+                    {
+                        if (source.committed) continue;
+                        source.committed = true;
+                    }
+                    // Next attack by the rival (current active attacker) gets the modifier
+                    state.nextAttackDamage[(int)state.active] += ability.responseAmount;
+                    Log(state, ability.text, seat);
+                    return;
+                }
+            }
+        }
+
+        static void ApplyBlitzes(GameState state, CardInstance attack, List<EncodedAbility> blitzes)
+        {
+            var player = state.players[(int)state.active];
+            var rival = state.players[(int)Rival(state.active)];
+            foreach (var b in blitzes)
+            {
+                if (b.blitzResult == BlitzResultType.UniquePoolNamesDamage)
+                {
+                    int x = player.cardPool
+                        .Select(c => CardCatalog.TryGet(c.cardId, out var d) ? d.name : c.cardId)
+                        .Distinct().Count();
+                    attack.damageMod += x;
+                    Log(state, $"Blitz: +{x} damage from unique card-pool names.", state.active);
+                }
+                else if (b.blitzResult == BlitzResultType.RivalHandDamage)
+                {
+                    attack.damageMod += rival.hand.Count;
+                    Log(state, $"Blitz: +{rival.hand.Count} damage from rival hand size.", state.active);
+                }
+                else if (b.blitzResult == BlitzResultType.OnlyAttackRivalFoundationToHand)
+                {
+                    int attacks = player.cardPool.Count(c =>
+                        CardCatalog.TryGet(c.cardId, out var d) &&
+                        string.Equals(d.type, "attack", StringComparison.OrdinalIgnoreCase));
+                    if (attacks == 1)
+                    {
+                        var f = rival.stage.FirstOrDefault(c => IsFoundation(c));
+                        if (f != null)
+                        {
+                            TakeFrom(rival.stage, f.uid);
+                            rival.hand.Add(f);
+                            Log(state, "Blitz: rival returns a foundation to hand.", state.active);
+                        }
+                    }
+                }
+            }
+        }
+
+        static void BeginDamage(GameState state)
+        {
+            if (state.winner.HasValue) return;
+            if (state.blockResult == "complete")
+            {
+                Log(state, "complete block — no damage.");
+                EndCombat(state);
+                return;
+            }
+
+            if (string.IsNullOrEmpty(state.attackUid))
+            {
+                EndCombat(state);
+                return;
+            }
+
             var attacker = state.players[(int)state.active];
             var attack = FindIn(attacker.cardPool, state.attackUid);
-            if (attack == null || !CardCatalog.TryGet(attack.cardId, out var printed)) return;
+            if (attack == null || !CardCatalog.TryGet(attack.cardId, out var printed))
+            {
+                EndCombat(state);
+                return;
+            }
+
             int dmg = Math.Max(0, (printed.hasDamage ? printed.damage : 0) + attack.damageMod);
-            if (dmg <= 0) return;
+            // Partial block: halve damage (simple approximation of mid/high mismatch)
+            if (state.blockResult == "partial")
+                dmg = (dmg + 1) / 2;
+
             var defender = state.players[(int)Rival(state.active)];
-            defender.health = Math.Max(0, defender.health - dmg);
-            attack.dealtDamage = true;
-            Log(state, $"deals {dmg} damage. {defender.name} is at {defender.health}.");
+            if (dmg > 0)
+            {
+                defender.health = Math.Max(0, defender.health - dmg);
+                attack.dealtDamage = true;
+                Log(state, $"deals {dmg} damage. {defender.name} is at {defender.health}.");
+                TryDamageTakenResponses(state, Rival(state.active));
+            }
+            else
+            {
+                Log(state, "deals no damage.");
+            }
+
             if (defender.health <= 0)
             {
                 state.winner = state.active;
                 state.step = Step.Over;
                 Log(state, "wins the match.", state.active);
+                return;
+            }
+
+            EndCombat(state);
+        }
+
+        static void TryDamageTakenResponses(GameState state, Seat seat)
+        {
+            // mha09-001: build armor from discard — best-effort frozen pool
+            var player = state.players[(int)seat];
+            bool TryBuildArmor(EncodedAbility ability, bool canCommit, System.Action commit)
+            {
+                if (ability.kind != AbilityKind.Response) return false;
+                if (ability.triggerEvent != "damage-taken") return false;
+                if (ability.responseResult != ResponseResultType.BuildArmor) return false;
+                if (ability.commitSelf && !canCommit) return false;
+                var armor = player.discard.FirstOrDefault(c =>
+                    CardCatalog.TryGet(c.cardId, out var d) &&
+                    d.traits != null && d.traits.Any(t => t.IndexOf("Armor", StringComparison.OrdinalIgnoreCase) >= 0));
+                if (armor == null) return false;
+                if (ability.commitSelf) commit();
+                TakeFrom(player.discard, armor.uid);
+                armor.committed = false;
+                player.stage.Add(armor);
+                Log(state, ability.text, seat);
+                return true;
+            }
+
+            // Character card responses (mha09-001 is a character)
+            foreach (var ability in Abilities.ForCard(player.characterId))
+            {
+                if (TryBuildArmor(ability, !player.characterCommitted, () => player.characterCommitted = true))
+                    return;
+            }
+
+            foreach (var card in player.stage.Concat(player.hand).ToList())
+            {
+                foreach (var ability in Abilities.ForCard(card.cardId))
+                {
+                    if (TryBuildArmor(ability, !card.committed, () => card.committed = true))
+                        return;
+                }
             }
         }
+
+        static void AutoStun(GameState state, Seat seat, int count)
+        {
+            var player = state.players[(int)seat];
+            var ready = player.stage.Where(c => !c.committed && IsFoundation(c)).Take(count).ToList();
+            foreach (var c in ready)
+            {
+                c.committed = true;
+                c.stunned = true;
+            }
+            Log(state, ready.Count > 0
+                ? $"stuns {ready.Count} foundation(s)."
+                : "has no foundation to stun.", seat);
+        }
+
+        public static (EncodedAbility ability, string uid)[] LegalEnhances(GameState state)
+        {
+            if (state.step != Step.Enhance) return Array.Empty<(EncodedAbility, string)>();
+            var seat = state.priority;
+            var player = state.players[(int)seat];
+            var list = new List<(EncodedAbility, string)>();
+
+            void Consider(CardInstance card, bool asAttack)
+            {
+                if (!CardCatalog.TryGet(card.cardId, out var data)) return;
+                foreach (var ability in Abilities.ForCard(card.cardId).Where(a => a.kind == AbilityKind.Enhance))
+                {
+                    if (state.usedAbilities.Contains(ability.id + ":" + card.uid)) continue;
+                    if (ability.commitSelf && card.committed) continue;
+                    list.Add((ability, card.uid));
+                }
+                foreach (var grant in Abilities.KeywordEnhanceGrants(data, asAttack))
+                {
+                    if (state.usedAbilities.Contains(grant.id + ":" + card.uid)) continue;
+                    list.Add((grant, card.uid));
+                }
+            }
+
+            foreach (var c in player.stage) Consider(c, false);
+            foreach (var c in player.cardPool) Consider(c, c.uid == state.attackUid);
+            return list.ToArray();
+        }
+
+        public static CardInstance[] LegalBlocks(GameState state)
+        {
+            if (state.step != Step.Block || state.check != null) return Array.Empty<CardInstance>();
+            var numbers = AttackNumbers(state);
+            if (numbers == null) return Array.Empty<CardInstance>();
+            var defender = state.players[(int)Rival(state.active)];
+            return defender.hand.Where(card =>
+            {
+                if (!CardCatalog.TryGet(card.cardId, out var printed) || !printed.hasBlock) return false;
+                return BlockIsValid(numbers.Value.zone, printed.blockZone ?? "mid");
+            }).ToArray();
+        }
+
+        static CardInstance FindEnhanceSource(GameState state, Seat seat, string cardId, string uid)
+        {
+            var player = state.players[(int)seat];
+            if (!string.IsNullOrEmpty(uid))
+            {
+                return FindIn(player.stage, uid) ?? FindIn(player.cardPool, uid);
+            }
+            return player.stage.FirstOrDefault(c => c.cardId == cardId)
+                   ?? player.cardPool.FirstOrDefault(c => c.cardId == cardId);
+        }
+
+        public static CardInstance AttackOf(GameState state)
+        {
+            if (string.IsNullOrEmpty(state.attackUid)) return null;
+            return FindIn(state.players[(int)state.active].cardPool, state.attackUid);
+        }
+
+        public static (int speed, int damage, string zone)? AttackNumbers(GameState state)
+        {
+            var attack = AttackOf(state);
+            if (attack == null || !CardCatalog.TryGet(attack.cardId, out var printed)) return null;
+            return (
+                Math.Max(0, (printed.hasSpeed ? printed.speed : 0) + attack.speedMod),
+                Math.Max(0, (printed.hasDamage ? printed.damage : 0) + attack.damageMod),
+                printed.attackZone ?? "mid"
+            );
+        }
+
+        static bool BlockIsValid(string attackZone, string blockZone)
+        {
+            if (attackZone == "mid") return true;
+            if (attackZone == "high") return blockZone is "high" or "mid";
+            return blockZone is "low" or "mid";
+        }
+
+        static int FoundationCount(PlayerState player) =>
+            player.stage.Count(IsFoundation);
 
         static void EndCombat(GameState state)
         {
@@ -476,6 +913,9 @@ namespace ProjectInfinity.Game
                 winner = src.winner,
                 attackUid = src.attackUid,
                 blockResult = src.blockResult,
+                usedAbilities = new List<string>(src.usedAbilities ?? new List<string>()),
+                nextAttackDamage = src.nextAttackDamage != null ? (int[])src.nextAttackDamage.Clone() : new int[2],
+                playCheckMod = src.playCheckMod != null ? (int[])src.playCheckMod.Clone() : new int[2],
                 check = src.check == null ? null : new CheckState
                 {
                     seat = src.check.seat,

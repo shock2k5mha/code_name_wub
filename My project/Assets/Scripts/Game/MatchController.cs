@@ -40,10 +40,13 @@ namespace ProjectInfinity.Game
             if (Input.GetKeyDown(KeyCode.F) && State.check != null)
                 Apply(new GameAction { type = GameActionType.FailCheck });
 
-            if (Input.GetKeyDown(KeyCode.P) && State.step == Step.Enhance)
+            if (Input.GetKeyDown(KeyCode.P) && State.step is Step.Enhance or Step.Blitz)
                 Apply(new GameAction { type = GameActionType.Pass });
 
-            // Double-click / Enter on selected hand card → Play
+            if (Input.GetKeyDown(KeyCode.B) && State.step == Step.Block)
+                Apply(new GameAction { type = GameActionType.SkipBlock });
+
+            // RMB / Enter: play from hand, or block with hand, depending on step
             if (cardInput != null && cardInput.Selected != null)
             {
                 bool confirm = Input.GetKeyDown(KeyCode.Return) || Input.GetMouseButtonDown(1);
@@ -56,13 +59,23 @@ namespace ProjectInfinity.Game
         {
             var view = cardInput?.Selected;
             if (view?.Data == null || State == null) return;
-            if (State.step != Step.Combat || State.check != null) return;
-
             if (string.IsNullOrEmpty(view.InstanceUid))
             {
                 Debug.Log("MatchController: selected card has no instance uid");
                 return;
             }
+
+            if (State.step == Step.Block && State.check == null)
+            {
+                var defender = State.players[(int)GameEngine.Rival(State.active)];
+                if (defender.hand.Find(c => c.uid == view.InstanceUid) != null)
+                {
+                    Apply(new GameAction { type = GameActionType.Block, uid = view.InstanceUid });
+                    return;
+                }
+            }
+
+            if (State.step != Step.Combat || State.check != null) return;
 
             var player = State.players[(int)State.active];
             if (player.hand.Find(c => c.uid == view.InstanceUid) == null)
@@ -72,6 +85,38 @@ namespace ProjectInfinity.Game
             }
 
             Apply(new GameAction { type = GameActionType.Play, uid = view.InstanceUid });
+        }
+
+        /// <summary>Commit exactly the shortfall using character then uncommitted foundations.</summary>
+        public void TryCommitExact()
+        {
+            if (State?.check == null) return;
+            int need = State.check.difficulty - State.check.checkValue;
+            if (need <= 0) return;
+
+            var player = State.players[(int)State.check.seat];
+            var uids = new System.Collections.Generic.List<string>();
+            if (!player.characterCommitted)
+            {
+                uids.Add("character");
+                need--;
+            }
+            foreach (var card in player.stage)
+            {
+                if (need <= 0) break;
+                if (card.committed) continue;
+                if (!CardCatalog.TryGet(card.cardId, out var d) || !d.IsFoundation) continue;
+                uids.Add(card.uid);
+                need--;
+            }
+
+            if (uids.Count != State.check.difficulty - State.check.checkValue)
+            {
+                Debug.Log($"MatchController: need exactly {State.check.difficulty - State.check.checkValue} commits, only have {uids.Count}");
+                return;
+            }
+
+            Apply(new GameAction { type = GameActionType.Commit, cardUids = uids.ToArray() });
         }
 
         public void Apply(GameAction action)

@@ -1,0 +1,262 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using UnityEngine;
+using UnityEngine.UI;
+using ProjectInfinity.Cards;
+
+namespace ProjectInfinity.Game
+{
+    /// <summary>Screen-space match controls + scrolling log.</summary>
+    public class MatchHud : MonoBehaviour
+    {
+        public MatchController controller;
+        public MatchBootstrap bootstrap;
+
+        Text _status;
+        Text _log;
+        Button _keep;
+        Button _continue;
+        Button _endCombat;
+        Button _fail;
+        Button _pass;
+        Button _skipBlock;
+        Button _playSelected;
+        Button _commitExact;
+        Transform _enhancePanel;
+        readonly List<Button> _enhanceButtons = new();
+
+        void Awake()
+        {
+            if (controller == null) controller = FindAnyObjectByType<MatchController>();
+            if (bootstrap == null) bootstrap = FindAnyObjectByType<MatchBootstrap>();
+            BuildUi();
+        }
+
+        void Update()
+        {
+            Refresh();
+        }
+
+        void BuildUi()
+        {
+            var canvasGo = new GameObject("MatchHudCanvas");
+            canvasGo.transform.SetParent(transform, false);
+            var canvas = canvasGo.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 100;
+            canvasGo.AddComponent<CanvasScaler>().uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            canvasGo.GetComponent<CanvasScaler>().referenceResolution = new Vector2(1920, 1080);
+            canvasGo.AddComponent<GraphicRaycaster>();
+
+            if (FindAnyObjectByType<UnityEngine.EventSystems.EventSystem>() == null)
+            {
+                var es = new GameObject("EventSystem");
+                es.AddComponent<UnityEngine.EventSystems.EventSystem>();
+                es.AddComponent<UnityEngine.EventSystems.StandaloneInputModule>();
+            }
+
+            var root = Panel(canvasGo.transform, "HudRoot", new Color(0f, 0f, 0f, 0.55f));
+            var rootRt = root.GetComponent<RectTransform>();
+            rootRt.anchorMin = new Vector2(0f, 0f);
+            rootRt.anchorMax = new Vector2(1f, 0.28f);
+            rootRt.offsetMin = Vector2.zero;
+            rootRt.offsetMax = Vector2.zero;
+
+            _status = MakeText(root.transform, "Status", 22, TextAnchor.UpperLeft);
+            var statusRt = _status.GetComponent<RectTransform>();
+            statusRt.anchorMin = new Vector2(0.02f, 0.55f);
+            statusRt.anchorMax = new Vector2(0.62f, 0.95f);
+            statusRt.offsetMin = Vector2.zero;
+            statusRt.offsetMax = Vector2.zero;
+
+            _log = MakeText(root.transform, "Log", 16, TextAnchor.UpperLeft);
+            var logRt = _log.GetComponent<RectTransform>();
+            logRt.anchorMin = new Vector2(0.02f, 0.05f);
+            logRt.anchorMax = new Vector2(0.62f, 0.52f);
+            logRt.offsetMin = Vector2.zero;
+            logRt.offsetMax = Vector2.zero;
+            _log.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _log.verticalOverflow = VerticalWrapMode.Truncate;
+
+            var btnPanel = Panel(root.transform, "Buttons", new Color(0f, 0f, 0f, 0f));
+            var btnRt = btnPanel.GetComponent<RectTransform>();
+            btnRt.anchorMin = new Vector2(0.64f, 0.08f);
+            btnRt.anchorMax = new Vector2(0.98f, 0.92f);
+            btnRt.offsetMin = Vector2.zero;
+            btnRt.offsetMax = Vector2.zero;
+
+            var grid = btnPanel.AddComponent<GridLayoutGroup>();
+            grid.cellSize = new Vector2(200, 48);
+            grid.spacing = new Vector2(8, 8);
+            grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            grid.constraintCount = 2;
+            grid.childAlignment = TextAnchor.MiddleCenter;
+
+            _keep = MakeButton(btnPanel.transform, "Keep", () => controller?.Apply(new GameAction { type = GameActionType.Keep }));
+            _continue = MakeButton(btnPanel.transform, "Continue", () => controller?.Apply(new GameAction { type = GameActionType.Continue }));
+            _playSelected = MakeButton(btnPanel.transform, "Play Selected", () => controller?.TryPlaySelected());
+            _endCombat = MakeButton(btnPanel.transform, "End Combat", () => controller?.Apply(new GameAction { type = GameActionType.EndCombat }));
+            _fail = MakeButton(btnPanel.transform, "Fail Check", () => controller?.Apply(new GameAction { type = GameActionType.FailCheck }));
+            _commitExact = MakeButton(btnPanel.transform, "Commit Exact", () => controller?.TryCommitExact());
+            _pass = MakeButton(btnPanel.transform, "Pass", () => controller?.Apply(new GameAction { type = GameActionType.Pass }));
+            _skipBlock = MakeButton(btnPanel.transform, "Skip Block", () => controller?.Apply(new GameAction { type = GameActionType.SkipBlock }));
+
+            var enhanceGo = Panel(canvasGo.transform, "EnhancePanel", new Color(0f, 0f, 0f, 0.45f));
+            _enhancePanel = enhanceGo.transform;
+            var enhRt = enhanceGo.GetComponent<RectTransform>();
+            enhRt.anchorMin = new Vector2(0.02f, 0.30f);
+            enhRt.anchorMax = new Vector2(0.55f, 0.42f);
+            enhRt.offsetMin = Vector2.zero;
+            enhRt.offsetMax = Vector2.zero;
+            var enhGrid = enhanceGo.AddComponent<GridLayoutGroup>();
+            enhGrid.cellSize = new Vector2(260, 40);
+            enhGrid.spacing = new Vector2(6, 6);
+            enhGrid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            enhGrid.constraintCount = 2;
+            enhGrid.childAlignment = TextAnchor.MiddleLeft;
+            enhanceGo.SetActive(false);
+        }
+
+        void Refresh()
+        {
+            var state = bootstrap != null ? bootstrap.State : null;
+            if (state == null)
+            {
+                if (_status != null) _status.text = "No match";
+                return;
+            }
+
+            var active = state.players[(int)state.active];
+            var rival = state.players[(int)GameEngine.Rival(state.active)];
+            string check = state.check != null
+                ? $" CHECK {state.check.kind} {state.check.checkValue}/{state.check.difficulty}"
+                : "";
+            var nums = GameEngine.AttackNumbers(state);
+            string attack = nums != null
+                ? $" ATK spd {nums.Value.speed} dmg {nums.Value.damage} {nums.Value.zone}"
+                : "";
+            _status.text =
+                $"Turn {state.turn} · {state.step} · Active {active.name} · Priority {state.players[(int)state.priority].name}\n" +
+                $"{active.name} HP {active.health}/{active.maxHealth}  hand {active.hand.Count}  stage {active.stage.Count}  pool {active.cardPool.Count}\n" +
+                $"{rival.name} HP {rival.health}/{rival.maxHealth}  hand {rival.hand.Count}  stage {rival.stage.Count}" +
+                check + attack;
+
+            var sb = new StringBuilder();
+            int start = Mathf.Max(0, state.log.Count - 8);
+            for (int i = start; i < state.log.Count; i++)
+                sb.AppendLine(state.log[i]);
+            _log.text = sb.ToString();
+
+            SetActive(_keep, state.step == Step.Mulligan);
+            SetActive(_continue, state.step is Step.Ready or Step.Draw);
+            SetActive(_playSelected, state.step == Step.Combat && state.check == null || state.step == Step.Block && state.check == null);
+            SetActive(_endCombat, state.step == Step.Combat && state.check == null);
+            SetActive(_fail, state.check != null);
+            SetActive(_commitExact, state.check != null);
+            SetActive(_pass, state.step == Step.Enhance);
+            SetActive(_skipBlock, state.step == Step.Block && state.check == null);
+
+            RefreshEnhanceButtons(state);
+        }
+
+        void RefreshEnhanceButtons(GameState state)
+        {
+            if (_enhancePanel == null) return;
+            bool show = state.step == Step.Enhance;
+            _enhancePanel.gameObject.SetActive(show);
+            if (!show) return;
+
+            var legal = GameEngine.LegalEnhances(state);
+            while (_enhanceButtons.Count < legal.Length)
+            {
+                int idx = _enhanceButtons.Count;
+                var btn = MakeButton(_enhancePanel, "Enhance", () => UseEnhance(idx));
+                _enhanceButtons.Add(btn);
+            }
+
+            for (int i = 0; i < _enhanceButtons.Count; i++)
+            {
+                bool on = i < legal.Length;
+                _enhanceButtons[i].gameObject.SetActive(on);
+                if (!on) continue;
+                var label = _enhanceButtons[i].GetComponentInChildren<Text>();
+                if (label != null)
+                {
+                    string text = legal[i].ability.text ?? legal[i].ability.id;
+                    if (text.Length > 42) text = text.Substring(0, 40) + "…";
+                    label.text = text;
+                    label.fontSize = 14;
+                }
+            }
+        }
+
+        void UseEnhance(int index)
+        {
+            var state = bootstrap?.State;
+            if (state == null || controller == null) return;
+            var legal = GameEngine.LegalEnhances(state);
+            if (index < 0 || index >= legal.Length) return;
+            var e = legal[index];
+            controller.Apply(new GameAction
+            {
+                type = GameActionType.Enhance,
+                abilityId = e.ability.id,
+                uid = e.uid,
+            });
+        }
+
+        static void SetActive(Button b, bool on)
+        {
+            if (b == null) return;
+            b.interactable = on;
+            b.gameObject.SetActive(true);
+            var colors = b.colors;
+            colors.colorMultiplier = on ? 1f : 0.45f;
+            b.colors = colors;
+        }
+
+        static GameObject Panel(Transform parent, string name, Color color)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            go.GetComponent<Image>().color = color;
+            return go;
+        }
+
+        static Text MakeText(Transform parent, string name, int size, TextAnchor anchor)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Text));
+            go.transform.SetParent(parent, false);
+            var t = go.GetComponent<Text>();
+            t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (t.font == null) t.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            t.fontSize = size;
+            t.color = Color.white;
+            t.alignment = anchor;
+            t.horizontalOverflow = HorizontalWrapMode.Wrap;
+            t.verticalOverflow = VerticalWrapMode.Truncate;
+            return t;
+        }
+
+        static Button MakeButton(Transform parent, string label, UnityEngine.Events.UnityAction onClick)
+        {
+            var go = new GameObject(label, typeof(RectTransform), typeof(Image), typeof(Button));
+            go.transform.SetParent(parent, false);
+            var img = go.GetComponent<Image>();
+            img.color = new Color(0.18f, 0.2f, 0.24f, 0.95f);
+            var btn = go.GetComponent<Button>();
+            btn.targetGraphic = img;
+            btn.onClick.AddListener(onClick);
+
+            var text = MakeText(go.transform, "Label", 18, TextAnchor.MiddleCenter);
+            text.text = label;
+            var tr = text.GetComponent<RectTransform>();
+            tr.anchorMin = Vector2.zero;
+            tr.anchorMax = Vector2.one;
+            tr.offsetMin = Vector2.zero;
+            tr.offsetMax = Vector2.zero;
+            return btn;
+        }
+    }
+}

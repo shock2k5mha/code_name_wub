@@ -79,8 +79,11 @@ namespace ProjectInfinity.Game
         public bool firstPlayerMayMulliganAgain;
         public Seat? winner;
         public string attackUid;
-        public string blockResult;
+        public string blockResult; // "none" | "partial" | "complete"
         public CheckState check;
+        public System.Collections.Generic.List<string> usedAbilities = new();
+        public int[] nextAttackDamage = new int[2];
+        public int[] playCheckMod = new int[2];
         public List<string> log = new();
         public List<GameAction> logActions = new();
     }

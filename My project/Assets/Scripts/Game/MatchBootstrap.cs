@@ -13,6 +13,8 @@ namespace ProjectInfinity.Game
         public Transform tableRoot;
         public uint seed = 42;
         public bool rebuildOnStart = true;
+        public bool useFrozenPool = true;
+        public bool autoKeepMulligan = true;
 
         public GameState State { get; private set; }
 
@@ -40,9 +42,29 @@ namespace ProjectInfinity.Game
                 return;
             }
 
-            var foundations = CardCatalog.OfType("foundation").Take(30).Select(c => c.id).ToArray();
-            var attacks = CardCatalog.OfType("attack").Take(20).Select(c => c.id).ToArray();
-            var main = foundations.Concat(attacks).ToArray();
+            string[] main;
+            if (useFrozenPool)
+            {
+                // Seed decks with frozen encoded cards + filler foundations/attacks.
+                var frozen = Abilities.FrozenCardIds
+                    .Where(id => CardCatalog.TryGet(id, out _))
+                    .SelectMany(id => Enumerable.Repeat(id, 3))
+                    .ToArray();
+                // Prefer low-difficulty attacks so early hotseat can pass checks.
+                var easyAttacks = CardCatalog.OfType("attack")
+                    .Where(c => c.hasDifficulty && c.difficulty <= 2)
+                    .Take(12)
+                    .Select(c => c.id);
+                var moreAttacks = CardCatalog.OfType("attack").Take(12).Select(c => c.id);
+                var foundations = CardCatalog.OfType("foundation").Take(24).Select(c => c.id);
+                main = frozen.Concat(foundations).Concat(easyAttacks).Concat(moreAttacks).ToArray();
+            }
+            else
+            {
+                main = CardCatalog.OfType("foundation").Take(30)
+                    .Concat(CardCatalog.OfType("attack").Take(20))
+                    .Select(c => c.id).ToArray();
+            }
 
             var first = new MatchFactory.DeckLoad
             {
@@ -58,6 +80,12 @@ namespace ProjectInfinity.Game
             };
 
             State = MatchFactory.CreateGame(first, second, seed);
+            if (autoKeepMulligan)
+            {
+                State = GameEngine.Apply(State, new GameAction { type = GameActionType.Keep });
+                State = GameEngine.Apply(State, new GameAction { type = GameActionType.Keep });
+            }
+
             Debug.Log(
                 $"MatchBootstrap seed={seed} step={State.step} active={State.active} " +
                 $"P0 hand={State.players[0].hand.Count} deck={State.players[0].deck.Count} " +
@@ -67,6 +95,11 @@ namespace ProjectInfinity.Game
             if (presenter == null) presenter = gameObject.AddComponent<MatchTablePresenter>();
             presenter.tableRoot = tableRoot;
             presenter.Present(State);
+
+            if (GetComponent<MatchHud>() == null)
+                gameObject.AddComponent<MatchHud>();
+            if (GetComponent<MatchController>() == null)
+                gameObject.AddComponent<MatchController>();
         }
     }
 }
