@@ -96,10 +96,14 @@ namespace ProjectInfinity.Game
             presenter.tableRoot = tableRoot;
             presenter.Present(State);
 
-            if (GetComponent<MatchHud>() == null)
-                gameObject.AddComponent<MatchHud>();
-            if (GetComponent<MatchController>() == null)
-                gameObject.AddComponent<MatchController>();
+            // Controller before Hud so Awake can resolve the reference.
+            var controller = GetComponent<MatchController>() ?? gameObject.AddComponent<MatchController>();
+            var hud = GetComponent<MatchHud>() ?? gameObject.AddComponent<MatchHud>();
+            hud.controller = controller;
+            hud.bootstrap = this;
+            controller.bootstrap = this;
+            if (controller.presenter == null)
+                controller.presenter = presenter;
         }
     }
 }

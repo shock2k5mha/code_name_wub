@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 using ProjectInfinity.Cards;
 using ProjectInfinity.Table;
 
@@ -6,6 +7,7 @@ namespace ProjectInfinity.Game
 {
     /// <summary>
     /// Local hotseat driver: selected hand card → Play; keyboard shortcuts for Keep/Continue/EndCombat/Fail.
+    /// Uses the new Input System (project activeInputHandler = Input System Package).
     /// </summary>
     public class MatchController : MonoBehaviour
     {
@@ -27,29 +29,36 @@ namespace ProjectInfinity.Game
         {
             if (State == null) return;
 
-            // Keep / mulligan helpers
-            if (Input.GetKeyDown(KeyCode.K) && State.step == Step.Mulligan)
-                Apply(new GameAction { type = GameActionType.Keep });
+            var keyboard = Keyboard.current;
+            var mouse = Mouse.current;
 
-            if (Input.GetKeyDown(KeyCode.C))
-                Apply(new GameAction { type = GameActionType.Continue });
+            if (keyboard != null)
+            {
+                if (keyboard.kKey.wasPressedThisFrame && State.step == Step.Mulligan)
+                    Apply(new GameAction { type = GameActionType.Keep });
 
-            if (Input.GetKeyDown(KeyCode.E))
-                Apply(new GameAction { type = GameActionType.EndCombat });
+                if (keyboard.cKey.wasPressedThisFrame)
+                    Apply(new GameAction { type = GameActionType.Continue });
 
-            if (Input.GetKeyDown(KeyCode.F) && State.check != null)
-                Apply(new GameAction { type = GameActionType.FailCheck });
+                if (keyboard.eKey.wasPressedThisFrame)
+                    Apply(new GameAction { type = GameActionType.EndCombat });
 
-            if (Input.GetKeyDown(KeyCode.P) && State.step is Step.Enhance or Step.Blitz)
-                Apply(new GameAction { type = GameActionType.Pass });
+                if (keyboard.fKey.wasPressedThisFrame && State.check != null)
+                    Apply(new GameAction { type = GameActionType.FailCheck });
 
-            if (Input.GetKeyDown(KeyCode.B) && State.step == Step.Block)
-                Apply(new GameAction { type = GameActionType.SkipBlock });
+                if (keyboard.pKey.wasPressedThisFrame && State.step is Step.Enhance or Step.Blitz)
+                    Apply(new GameAction { type = GameActionType.Pass });
+
+                if (keyboard.bKey.wasPressedThisFrame && State.step == Step.Block)
+                    Apply(new GameAction { type = GameActionType.SkipBlock });
+            }
 
             // RMB / Enter: play from hand, or block with hand, depending on step
             if (cardInput != null && cardInput.Selected != null)
             {
-                bool confirm = Input.GetKeyDown(KeyCode.Return) || Input.GetMouseButtonDown(1);
+                bool confirm =
+                    (keyboard != null && keyboard.enterKey.wasPressedThisFrame) ||
+                    (mouse != null && mouse.rightButton.wasPressedThisFrame);
                 if (confirm)
                     TryPlaySelected();
             }
@@ -121,21 +130,17 @@ namespace ProjectInfinity.Game
 
         public void Apply(GameAction action)
         {
+            if (bootstrap == null) bootstrap = GetComponent<MatchBootstrap>();
             if (bootstrap == null || bootstrap.State == null) return;
+            if (presenter == null) presenter = GetComponent<MatchTablePresenter>();
+
             var next = GameEngine.Apply(bootstrap.State, action);
-            // MatchBootstrap.State setter — use reflection-free field via public API
-            SetState(next);
+            bootstrap.SetState(next);
             if (autoPresent && presenter != null)
                 presenter.Present(next);
 
             if (next.log.Count > 0)
                 Debug.Log("[Match] " + next.log[next.log.Count - 1]);
-        }
-
-        void SetState(GameState state)
-        {
-            // MatchBootstrap exposes State { get; private set; } — add a method there.
-            bootstrap.SetState(state);
         }
     }
 }

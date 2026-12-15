@@ -1,7 +1,8 @@
 using System.Collections.Generic;
-using System.Linq;
 using System.Text;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 using ProjectInfinity.Cards;
 
@@ -28,18 +29,84 @@ namespace ProjectInfinity.Game
 
         void Awake()
         {
-            if (controller == null) controller = FindAnyObjectByType<MatchController>();
-            if (bootstrap == null) bootstrap = FindAnyObjectByType<MatchBootstrap>();
-            BuildUi();
+            try
+            {
+                EnsureRefs();
+                EnsureEventSystem();
+                BuildUi();
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogError("MatchHud.Awake failed: " + ex);
+            }
+        }
+
+        void Start()
+        {
+            // Controller may be AddComponent'd after us during Rebuild — resolve again.
+            EnsureRefs();
+            if (transform.Find("MatchHudCanvas") == null)
+                BuildUi();
+        }
+
+        void OnEnable()
+        {
+            EnsureRefs();
+            if (transform.Find("MatchHudCanvas") == null)
+                BuildUi();
         }
 
         void Update()
         {
+            EnsureRefs();
+            if (transform.Find("MatchHudCanvas") == null)
+                BuildUi();
             Refresh();
+        }
+
+        void EnsureRefs()
+        {
+            if (controller == null) controller = GetComponent<MatchController>() ?? FindAnyObjectByType<MatchController>();
+            if (bootstrap == null) bootstrap = GetComponent<MatchBootstrap>() ?? FindAnyObjectByType<MatchBootstrap>();
+        }
+
+        static void EnsureEventSystem()
+        {
+            var existing = FindAnyObjectByType<EventSystem>();
+            if (existing == null)
+            {
+                var es = new GameObject("EventSystem");
+                if (Application.isPlaying) DontDestroyOnLoad(es);
+                es.AddComponent<EventSystem>();
+                var created = es.AddComponent<InputSystemUIInputModule>();
+                TryAssignDefaultActions(created);
+                return;
+            }
+
+            // Project is Input System–only — StandaloneInputModule receives no mouse events.
+            var legacy = existing.GetComponent<StandaloneInputModule>();
+            if (legacy != null)
+            {
+                if (Application.isPlaying) Destroy(legacy);
+                else DestroyImmediate(legacy);
+            }
+
+            var module = existing.GetComponent<InputSystemUIInputModule>();
+            if (module == null) module = existing.gameObject.AddComponent<InputSystemUIInputModule>();
+            TryAssignDefaultActions(module);
+        }
+
+        static void TryAssignDefaultActions(InputSystemUIInputModule module)
+        {
+            if (module == null || module.actionsAsset != null) return;
+            try { module.AssignDefaultActions(); }
+            catch (System.Exception ex) { Debug.LogWarning("MatchHud: AssignDefaultActions failed: " + ex.Message); }
         }
 
         void BuildUi()
         {
+            if (transform.Find("MatchHudCanvas") != null) return;
+
             var canvasGo = new GameObject("MatchHudCanvas");
             canvasGo.transform.SetParent(transform, false);
             var canvas = canvasGo.AddComponent<Canvas>();
@@ -49,13 +116,6 @@ namespace ProjectInfinity.Game
             canvasGo.GetComponent<CanvasScaler>().referenceResolution = new Vector2(1920, 1080);
             canvasGo.AddComponent<GraphicRaycaster>();
 
-            if (FindAnyObjectByType<UnityEngine.EventSystems.EventSystem>() == null)
-            {
-                var es = new GameObject("EventSystem");
-                es.AddComponent<UnityEngine.EventSystems.EventSystem>();
-                es.AddComponent<UnityEngine.EventSystems.StandaloneInputModule>();
-            }
-
             var root = Panel(canvasGo.transform, "HudRoot", new Color(0f, 0f, 0f, 0.55f));
             var rootRt = root.GetComponent<RectTransform>();
             rootRt.anchorMin = new Vector2(0f, 0f);
@@ -63,12 +123,16 @@ namespace ProjectInfinity.Game
             rootRt.offsetMin = Vector2.zero;
             rootRt.offsetMax = Vector2.zero;
 
+            // Let clicks fall through text/log to buttons; block only the chrome itself.
+            root.GetComponent<Image>().raycastTarget = true;
+
             _status = MakeText(root.transform, "Status", 22, TextAnchor.UpperLeft);
             var statusRt = _status.GetComponent<RectTransform>();
             statusRt.anchorMin = new Vector2(0.02f, 0.55f);
             statusRt.anchorMax = new Vector2(0.62f, 0.95f);
             statusRt.offsetMin = Vector2.zero;
             statusRt.offsetMax = Vector2.zero;
+            _status.raycastTarget = false;
 
             _log = MakeText(root.transform, "Log", 16, TextAnchor.UpperLeft);
             var logRt = _log.GetComponent<RectTransform>();
@@ -78,8 +142,10 @@ namespace ProjectInfinity.Game
             logRt.offsetMax = Vector2.zero;
             _log.horizontalOverflow = HorizontalWrapMode.Wrap;
             _log.verticalOverflow = VerticalWrapMode.Truncate;
+            _log.raycastTarget = false;
 
             var btnPanel = Panel(root.transform, "Buttons", new Color(0f, 0f, 0f, 0f));
+            btnPanel.GetComponent<Image>().raycastTarget = false;
             var btnRt = btnPanel.GetComponent<RectTransform>();
             btnRt.anchorMin = new Vector2(0.64f, 0.08f);
             btnRt.anchorMax = new Vector2(0.98f, 0.92f);
@@ -93,14 +159,22 @@ namespace ProjectInfinity.Game
             grid.constraintCount = 2;
             grid.childAlignment = TextAnchor.MiddleCenter;
 
-            _keep = MakeButton(btnPanel.transform, "Keep", () => controller?.Apply(new GameAction { type = GameActionType.Keep }));
-            _continue = MakeButton(btnPanel.transform, "Continue", () => controller?.Apply(new GameAction { type = GameActionType.Continue }));
-            _playSelected = MakeButton(btnPanel.transform, "Play Selected", () => controller?.TryPlaySelected());
-            _endCombat = MakeButton(btnPanel.transform, "End Combat", () => controller?.Apply(new GameAction { type = GameActionType.EndCombat }));
-            _fail = MakeButton(btnPanel.transform, "Fail Check", () => controller?.Apply(new GameAction { type = GameActionType.FailCheck }));
-            _commitExact = MakeButton(btnPanel.transform, "Commit Exact", () => controller?.TryCommitExact());
-            _pass = MakeButton(btnPanel.transform, "Pass", () => controller?.Apply(new GameAction { type = GameActionType.Pass }));
-            _skipBlock = MakeButton(btnPanel.transform, "Skip Block", () => controller?.Apply(new GameAction { type = GameActionType.SkipBlock }));
+            _keep = MakeButton(btnPanel.transform, "Keep", () => Fire(GameActionType.Keep));
+            _continue = MakeButton(btnPanel.transform, "Continue", () => Fire(GameActionType.Continue));
+            _playSelected = MakeButton(btnPanel.transform, "Play Selected", () =>
+            {
+                EnsureRefs();
+                controller?.TryPlaySelected();
+            });
+            _endCombat = MakeButton(btnPanel.transform, "End Combat", () => Fire(GameActionType.EndCombat));
+            _fail = MakeButton(btnPanel.transform, "Fail Check", () => Fire(GameActionType.FailCheck));
+            _commitExact = MakeButton(btnPanel.transform, "Commit Exact", () =>
+            {
+                EnsureRefs();
+                controller?.TryCommitExact();
+            });
+            _pass = MakeButton(btnPanel.transform, "Pass", () => Fire(GameActionType.Pass));
+            _skipBlock = MakeButton(btnPanel.transform, "Skip Block", () => Fire(GameActionType.SkipBlock));
 
             var enhanceGo = Panel(canvasGo.transform, "EnhancePanel", new Color(0f, 0f, 0f, 0.45f));
             _enhancePanel = enhanceGo.transform;
@@ -116,6 +190,17 @@ namespace ProjectInfinity.Game
             enhGrid.constraintCount = 2;
             enhGrid.childAlignment = TextAnchor.MiddleLeft;
             enhanceGo.SetActive(false);
+        }
+
+        void Fire(GameActionType type)
+        {
+            EnsureRefs();
+            if (controller == null)
+            {
+                Debug.LogWarning("MatchHud: no MatchController — button ignored");
+                return;
+            }
+            controller.Apply(new GameAction { type = type });
         }
 
         void Refresh()
@@ -150,7 +235,7 @@ namespace ProjectInfinity.Game
 
             SetActive(_keep, state.step == Step.Mulligan);
             SetActive(_continue, state.step is Step.Ready or Step.Draw);
-            SetActive(_playSelected, state.step == Step.Combat && state.check == null || state.step == Step.Block && state.check == null);
+            SetActive(_playSelected, (state.step == Step.Combat || state.step == Step.Block) && state.check == null);
             SetActive(_endCombat, state.step == Step.Combat && state.check == null);
             SetActive(_fail, state.check != null);
             SetActive(_commitExact, state.check != null);
@@ -193,6 +278,7 @@ namespace ProjectInfinity.Game
 
         void UseEnhance(int index)
         {
+            EnsureRefs();
             var state = bootstrap?.State;
             if (state == null || controller == null) return;
             var legal = GameEngine.LegalEnhances(state);
@@ -209,10 +295,11 @@ namespace ProjectInfinity.Game
         static void SetActive(Button b, bool on)
         {
             if (b == null) return;
+            // Hide inert buttons so a step only shows actions that do something.
+            b.gameObject.SetActive(on);
             b.interactable = on;
-            b.gameObject.SetActive(true);
             var colors = b.colors;
-            colors.colorMultiplier = on ? 1f : 0.45f;
+            colors.colorMultiplier = 1f;
             b.colors = colors;
         }
 
@@ -236,6 +323,7 @@ namespace ProjectInfinity.Game
             t.alignment = anchor;
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
             t.verticalOverflow = VerticalWrapMode.Truncate;
+            t.raycastTarget = false;
             return t;
         }
 
@@ -245,8 +333,10 @@ namespace ProjectInfinity.Game
             go.transform.SetParent(parent, false);
             var img = go.GetComponent<Image>();
             img.color = new Color(0.18f, 0.2f, 0.24f, 0.95f);
+            img.raycastTarget = true;
             var btn = go.GetComponent<Button>();
             btn.targetGraphic = img;
+            btn.transition = Selectable.Transition.ColorTint;
             btn.onClick.AddListener(onClick);
 
             var text = MakeText(go.transform, "Label", 18, TextAnchor.MiddleCenter);

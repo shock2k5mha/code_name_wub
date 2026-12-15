@@ -1,8 +1,10 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 
 namespace ProjectInfinity.Cards
 {
-    /// <summary>Mouse hover / click select for CardView colliders.</summary>
+    /// <summary>Mouse hover / click select for CardView colliders (new Input System).</summary>
     public class CardInput : MonoBehaviour
     {
         public Camera eventCamera;
@@ -21,7 +23,18 @@ namespace ProjectInfinity.Cards
             if (eventCamera == null) eventCamera = Camera.main;
             if (eventCamera == null) return;
 
-            var ray = eventCamera.ScreenPointToRay(Input.mousePosition);
+            var mouse = Mouse.current;
+            if (mouse == null) return;
+
+            // Don't steal clicks from MatchHud / other UI.
+            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
+            {
+                ClearHover();
+                return;
+            }
+
+            Vector2 screen = mouse.position.ReadValue();
+            var ray = eventCamera.ScreenPointToRay(screen);
             CardView hitCard = null;
             if (Physics.Raycast(ray, out var hit, 100f))
                 hitCard = hit.collider.GetComponentInParent<CardView>();
@@ -33,7 +46,7 @@ namespace ProjectInfinity.Cards
                 if (_hovered != null) _hovered.SetHovered(true);
             }
 
-            if (Input.GetMouseButtonDown(0))
+            if (mouse.leftButton.wasPressedThisFrame)
             {
                 if (_selected != null && _selected != hitCard)
                     _selected.SetSelected(false);
@@ -42,6 +55,13 @@ namespace ProjectInfinity.Cards
                 if (_selected != null)
                     _selected.SetSelected(true);
             }
+        }
+
+        void ClearHover()
+        {
+            if (_hovered != null && _hovered != _selected)
+                _hovered.SetHovered(false);
+            _hovered = null;
         }
     }
 }
