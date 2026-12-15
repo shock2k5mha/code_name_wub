@@ -105,7 +105,13 @@ namespace ProjectInfinity.Game
 
         void BuildUi()
         {
-            if (transform.Find("MatchHudCanvas") != null) return;
+            // Rebuild if an older layout is still present (e.g. bottom-blocking HudRoot).
+            var existing = transform.Find("MatchHudCanvas");
+            if (existing != null)
+            {
+                if (Application.isPlaying) Destroy(existing.gameObject);
+                else DestroyImmediate(existing.gameObject);
+            }
 
             var canvasGo = new GameObject("MatchHudCanvas");
             canvasGo.transform.SetParent(transform, false);
@@ -116,48 +122,59 @@ namespace ProjectInfinity.Game
             canvasGo.GetComponent<CanvasScaler>().referenceResolution = new Vector2(1920, 1080);
             canvasGo.AddComponent<GraphicRaycaster>();
 
-            var root = Panel(canvasGo.transform, "HudRoot", new Color(0f, 0f, 0f, 0.55f));
+            // Status/log sit in a non-blocking overlay so hand cards stay clickable.
+            // Only buttons (and enhance chips) receive raycasts.
+            var root = Panel(canvasGo.transform, "HudRoot", new Color(0f, 0f, 0f, 0f));
             var rootRt = root.GetComponent<RectTransform>();
-            rootRt.anchorMin = new Vector2(0f, 0f);
-            rootRt.anchorMax = new Vector2(1f, 0.28f);
+            rootRt.anchorMin = Vector2.zero;
+            rootRt.anchorMax = Vector2.one;
             rootRt.offsetMin = Vector2.zero;
             rootRt.offsetMax = Vector2.zero;
+            root.GetComponent<Image>().raycastTarget = false;
 
-            // Let clicks fall through text/log to buttons; block only the chrome itself.
-            root.GetComponent<Image>().raycastTarget = true;
+            var statusBg = Panel(root.transform, "StatusBg", new Color(0f, 0f, 0f, 0.55f));
+            statusBg.GetComponent<Image>().raycastTarget = false;
+            var statusBgRt = statusBg.GetComponent<RectTransform>();
+            // Top strip — keeps the bottom half free for the local hand.
+            statusBgRt.anchorMin = new Vector2(0.01f, 0.78f);
+            statusBgRt.anchorMax = new Vector2(0.62f, 0.99f);
+            statusBgRt.offsetMin = Vector2.zero;
+            statusBgRt.offsetMax = Vector2.zero;
 
-            _status = MakeText(root.transform, "Status", 22, TextAnchor.UpperLeft);
+            _status = MakeText(statusBg.transform, "Status", 18, TextAnchor.UpperLeft);
             var statusRt = _status.GetComponent<RectTransform>();
-            statusRt.anchorMin = new Vector2(0.02f, 0.55f);
-            statusRt.anchorMax = new Vector2(0.62f, 0.95f);
+            statusRt.anchorMin = new Vector2(0.02f, 0.45f);
+            statusRt.anchorMax = new Vector2(0.98f, 0.98f);
             statusRt.offsetMin = Vector2.zero;
             statusRt.offsetMax = Vector2.zero;
             _status.raycastTarget = false;
 
-            _log = MakeText(root.transform, "Log", 16, TextAnchor.UpperLeft);
+            _log = MakeText(statusBg.transform, "Log", 14, TextAnchor.UpperLeft);
             var logRt = _log.GetComponent<RectTransform>();
-            logRt.anchorMin = new Vector2(0.02f, 0.05f);
-            logRt.anchorMax = new Vector2(0.62f, 0.52f);
+            logRt.anchorMin = new Vector2(0.02f, 0.02f);
+            logRt.anchorMax = new Vector2(0.98f, 0.42f);
             logRt.offsetMin = Vector2.zero;
             logRt.offsetMax = Vector2.zero;
             _log.horizontalOverflow = HorizontalWrapMode.Wrap;
             _log.verticalOverflow = VerticalWrapMode.Truncate;
             _log.raycastTarget = false;
 
-            var btnPanel = Panel(root.transform, "Buttons", new Color(0f, 0f, 0f, 0f));
+            var btnPanel = Panel(root.transform, "Buttons", new Color(0f, 0f, 0f, 0.45f));
             btnPanel.GetComponent<Image>().raycastTarget = false;
             var btnRt = btnPanel.GetComponent<RectTransform>();
-            btnRt.anchorMin = new Vector2(0.64f, 0.08f);
-            btnRt.anchorMax = new Vector2(0.98f, 0.92f);
+            // Right rail only — does not cover the hand fan.
+            btnRt.anchorMin = new Vector2(0.78f, 0.08f);
+            btnRt.anchorMax = new Vector2(0.99f, 0.72f);
             btnRt.offsetMin = Vector2.zero;
             btnRt.offsetMax = Vector2.zero;
 
             var grid = btnPanel.AddComponent<GridLayoutGroup>();
-            grid.cellSize = new Vector2(200, 48);
-            grid.spacing = new Vector2(8, 8);
+            grid.cellSize = new Vector2(168, 44);
+            grid.spacing = new Vector2(6, 6);
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-            grid.constraintCount = 2;
-            grid.childAlignment = TextAnchor.MiddleCenter;
+            grid.constraintCount = 1;
+            grid.childAlignment = TextAnchor.UpperCenter;
+            grid.padding = new RectOffset(8, 8, 8, 8);
 
             _keep = MakeButton(btnPanel.transform, "Keep", () => Fire(GameActionType.Keep));
             _continue = MakeButton(btnPanel.transform, "Continue", () => Fire(GameActionType.Continue));
@@ -177,10 +194,12 @@ namespace ProjectInfinity.Game
             _skipBlock = MakeButton(btnPanel.transform, "Skip Block", () => Fire(GameActionType.SkipBlock));
 
             var enhanceGo = Panel(canvasGo.transform, "EnhancePanel", new Color(0f, 0f, 0f, 0.45f));
+            enhanceGo.GetComponent<Image>().raycastTarget = false;
             _enhancePanel = enhanceGo.transform;
             var enhRt = enhanceGo.GetComponent<RectTransform>();
-            enhRt.anchorMin = new Vector2(0.02f, 0.30f);
-            enhRt.anchorMax = new Vector2(0.55f, 0.42f);
+            // Mid-right, above the button rail — not over the hand.
+            enhRt.anchorMin = new Vector2(0.55f, 0.74f);
+            enhRt.anchorMax = new Vector2(0.77f, 0.98f);
             enhRt.offsetMin = Vector2.zero;
             enhRt.offsetMax = Vector2.zero;
             var enhGrid = enhanceGo.AddComponent<GridLayoutGroup>();
@@ -307,7 +326,7 @@ namespace ProjectInfinity.Game
                 Step.Draw => "Continue — draw up to hand size.",
                 Step.Combat when active.openingTurn =>
                     "Opening turn: play foundations only, then End Combat. No attacks yet.",
-                Step.Combat => "Click a hand card, then Play Selected (or double-click). End Combat when done.",
+                Step.Combat => "Click a hand card, then Play Selected (or double-click). You may play multiple attacks; End Combat ends your turn.",
                 Step.Enhance => "Use an enhance button or Pass. Both players must pass.",
                 Step.Block => "Skip Block, or select a blocker and Play Selected / double-click.",
                 Step.Over => state.winner.HasValue

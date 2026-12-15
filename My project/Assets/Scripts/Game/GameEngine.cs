@@ -191,12 +191,22 @@ namespace ProjectInfinity.Game
                 return state;
             }
 
-            int difficulty = (printed.hasDifficulty ? printed.difficulty : 0) + Progressive(player);
-            int value = checkedCard.Value.value;
+            int rivalFoundations = FoundationCount(state.players[(int)Rival(state.active)]);
+            int? desperation = KeywordRules.DesperationDifficulty(
+                printed, player.health, player.maxHealth, rivalFoundations);
+            int baseDiff = desperation ?? (printed.hasDifficulty ? printed.difficulty : 0);
+            int difficulty = baseDiff + Progressive(player);
+            int modifier = state.playCheckMod[(int)state.active];
+            state.playCheckMod[(int)state.active] = 0;
+            int value = checkedCard.Value.value + modifier;
             TakeFrom(player.hand, uid);
 
+            if (desperation != null)
+                Log(state, $"Desperation sets the difficulty to {desperation.Value}.", state.active);
+            if (modifier != 0)
+                Log(state, $"the check gets {modifier}.", state.active);
             Log(state,
-                $"checks {CardName(checkedCard.Value.checkedCard)}, a {value}, against difficulty {difficulty}.",
+                $"checks {CardName(checkedCard.Value.checkedCard)}, a {checkedCard.Value.value}, against difficulty {difficulty}.",
                 state.active);
 
             if (value >= difficulty)
@@ -337,9 +347,19 @@ namespace ProjectInfinity.Game
             }
             else if (ability.grant is EnhanceGrantType.Powerful or EnhanceGrantType.Ex)
             {
-                // Momentum spend deferred — treat rating as flat boost once for frozen pool simplicity
-                if (ability.grant == EnhanceGrantType.Powerful) attack.damageMod += ability.responseAmount;
-                else attack.speedMod += ability.responseAmount;
+                // Hotseat: spend all available momentum (min 1 required).
+                if (player.momentum.Count < 1)
+                {
+                    Log(state, "needs momentum to use that keyword.", seat);
+                    return state;
+                }
+                int spent = player.momentum.Count;
+                player.discard.AddRange(player.momentum);
+                player.momentum.Clear();
+                int bonus = ability.responseAmount * spent;
+                if (ability.grant == EnhanceGrantType.Powerful) attack.damageMod += bonus;
+                else attack.speedMod += bonus;
+                Log(state, $"discards {spent} momentum. The attack gets +{bonus}.", seat);
             }
 
             state.usedAbilities.Add(ability.id + ":" + source.uid);
@@ -465,16 +485,27 @@ namespace ProjectInfinity.Game
                     state.nextAttackDamage[(int)state.active] = 0;
                     Log(state, $"the attack gets {waiting} damage.");
                 }
-                // Blitz step if attack has blitz abilities
+                // Blitz keywords/abilities resolve before Enhance priority.
                 var blitzes = Abilities.ForCard(card.cardId).Where(a => a.kind == AbilityKind.Blitz).ToList();
                 if (blitzes.Count > 0)
-                {
                     ApplyBlitzes(state, card, blitzes);
+
+                int rivalFoundations = FoundationCount(state.players[(int)Rival(state.active)]);
+                if (KeywordRules.LiveKeyword(printed, "Flash", rivalFoundations))
+                {
+                    state.step = Step.Block;
+                    state.priority = Rival(state.active);
+                    state.passed = false;
+                    Log(state, "Flash skips the Enhance step.");
+                    Log(state, "the Block step begins.");
                 }
-                state.step = Step.Enhance;
-                state.priority = state.active;
-                state.passed = false;
-                Log(state, "the Enhance step begins.");
+                else
+                {
+                    state.step = Step.Enhance;
+                    state.priority = state.active;
+                    state.passed = false;
+                    Log(state, "the Enhance step begins.");
+                }
             }
         }
 
@@ -523,11 +554,24 @@ namespace ProjectInfinity.Game
         static void TryBlockedResponses(GameState state, Seat seat, CardData blockPrinted)
         {
             if (blockPrinted == null) return;
+            var player = state.players[(int)seat];
+            var blockCard = player.cardPool.LastOrDefault();
+
+            // Keyword Breaker on the blocking card
+            foreach (var ability in KeywordRules.ResponseGrants(blockPrinted))
+            {
+                if (ability.responseResult != ResponseResultType.Breaker) continue;
+                int rivalFoundations = FoundationCount(state.players[(int)state.active]);
+                if (ability.deadlock && rivalFoundations <= 10) continue;
+                state.playCheckMod[(int)state.active] -= ability.responseAmount;
+                Log(state, ability.text, seat);
+            }
+
+            // Encoded Armor responses (e.g. mha09-012)
             bool isArmor = blockPrinted.traits != null &&
                 blockPrinted.traits.Any(t => t.IndexOf("Armor", StringComparison.OrdinalIgnoreCase) >= 0);
             if (!isArmor) return;
 
-            var player = state.players[(int)seat];
             foreach (var source in player.stage.Concat(player.hand).Concat(player.cardPool).ToList())
             {
                 foreach (var ability in Abilities.ForCard(source.cardId))
@@ -540,7 +584,6 @@ namespace ProjectInfinity.Game
                         if (source.committed) continue;
                         source.committed = true;
                     }
-                    // Next attack by the rival (current active attacker) gets the modifier
                     state.nextAttackDamage[(int)state.active] += ability.responseAmount;
                     Log(state, ability.text, seat);
                     return;
@@ -589,16 +632,10 @@ namespace ProjectInfinity.Game
         static void BeginDamage(GameState state)
         {
             if (state.winner.HasValue) return;
-            if (state.blockResult == "complete")
-            {
-                Log(state, "complete block — no damage.");
-                EndCombat(state);
-                return;
-            }
 
             if (string.IsNullOrEmpty(state.attackUid))
             {
-                EndCombat(state);
+                ReturnToCombat(state);
                 return;
             }
 
@@ -606,26 +643,33 @@ namespace ProjectInfinity.Game
             var attack = FindIn(attacker.cardPool, state.attackUid);
             if (attack == null || !CardCatalog.TryGet(attack.cardId, out var printed))
             {
-                EndCombat(state);
+                ReturnToCombat(state);
                 return;
             }
 
+            // Deflect (before damage): auto-play one Deflect from defender's hand if present.
+            TryAutoDeflect(state);
+
+            int rivalFoundations = FoundationCount(state.players[(int)Rival(state.active)]);
+            bool throwLive = KeywordRules.LiveKeyword(printed, "Throw", rivalFoundations);
             int dmg = Math.Max(0, (printed.hasDamage ? printed.damage : 0) + attack.damageMod);
-            // Partial block: halve damage (simple approximation of mid/high mismatch)
-            if (state.blockResult == "partial")
+
+            if (state.blockResult == "complete")
+                dmg = throwLive ? (dmg + 1) / 2 : 0;
+            else if (state.blockResult == "partial")
                 dmg = (dmg + 1) / 2;
 
             var defender = state.players[(int)Rival(state.active)];
+            attack.dealtDamage = dmg > 0;
             if (dmg > 0)
             {
                 defender.health = Math.Max(0, defender.health - dmg);
-                attack.dealtDamage = true;
-                Log(state, $"deals {dmg} damage. {defender.name} is at {defender.health}.");
+                Log(state, $"the attack deals {dmg} damage. {defender.name} is at {defender.health}.");
                 TryDamageTakenResponses(state, Rival(state.active));
             }
             else
             {
-                Log(state, "deals no damage.");
+                Log(state, "the attack deals no damage.");
             }
 
             if (defender.health <= 0)
@@ -636,7 +680,46 @@ namespace ProjectInfinity.Game
                 return;
             }
 
-            EndCombat(state);
+            // UniVersus: after an attack resolves, stay in Combat for more plays.
+            state.attackUid = null;
+            state.blockResult = null;
+            state.deflectedAttackUid = null;
+            ReturnToCombat(state);
+        }
+
+        static void ReturnToCombat(GameState state)
+        {
+            state.step = Step.Combat;
+            state.passed = false;
+            state.priority = state.active;
+            state.check = null;
+        }
+
+        static void TryAutoDeflect(GameState state)
+        {
+            if (string.IsNullOrEmpty(state.attackUid)) return;
+            if (state.deflectedAttackUid == state.attackUid) return;
+
+            var defender = state.players[(int)Rival(state.active)];
+            var attack = AttackOf(state);
+            if (attack == null) return;
+
+            int rivalFoundations = FoundationCount(state.players[(int)state.active]);
+            foreach (var card in defender.hand.ToList())
+            {
+                if (!CardCatalog.TryGet(card.cardId, out var data)) continue;
+                foreach (var ability in KeywordRules.ResponseGrants(data))
+                {
+                    if (ability.responseResult != ResponseResultType.Deflect) continue;
+                    if (ability.deadlock && rivalFoundations <= 10) continue;
+                    TakeFrom(defender.hand, card.uid);
+                    defender.cardPool.Add(card);
+                    attack.damageMod -= ability.responseAmount;
+                    state.deflectedAttackUid = attack.uid;
+                    Log(state, ability.text, Rival(state.active));
+                    return;
+                }
+            }
         }
 
         static void TryDamageTakenResponses(GameState state, Seat seat)
@@ -699,6 +782,7 @@ namespace ProjectInfinity.Game
             var player = state.players[(int)seat];
             var list = new List<(EncodedAbility, string)>();
 
+            int rivalFoundations = FoundationCount(state.players[(int)Rival(seat)]);
             void Consider(CardInstance card, bool asAttack)
             {
                 if (!CardCatalog.TryGet(card.cardId, out var data)) return;
@@ -706,11 +790,16 @@ namespace ProjectInfinity.Game
                 {
                     if (state.usedAbilities.Contains(ability.id + ":" + card.uid)) continue;
                     if (ability.commitSelf && card.committed) continue;
+                    if (ability.deadlock && rivalFoundations <= 10) continue;
                     list.Add((ability, card.uid));
                 }
                 foreach (var grant in Abilities.KeywordEnhanceGrants(data, asAttack))
                 {
                     if (state.usedAbilities.Contains(grant.id + ":" + card.uid)) continue;
+                    if (grant.deadlock && rivalFoundations <= 10) continue;
+                    if (grant.grant is EnhanceGrantType.Powerful or EnhanceGrantType.Ex
+                        && state.players[(int)seat].momentum.Count < 1)
+                        continue;
                     list.Add((grant, card.uid));
                 }
             }
@@ -916,6 +1005,7 @@ namespace ProjectInfinity.Game
                 usedAbilities = new List<string>(src.usedAbilities ?? new List<string>()),
                 nextAttackDamage = src.nextAttackDamage != null ? (int[])src.nextAttackDamage.Clone() : new int[2],
                 playCheckMod = src.playCheckMod != null ? (int[])src.playCheckMod.Clone() : new int[2],
+                deflectedAttackUid = src.deflectedAttackUid,
                 check = src.check == null ? null : new CheckState
                 {
                     seat = src.check.seat,

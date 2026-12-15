@@ -84,6 +84,8 @@ namespace ProjectInfinity.Game
         public System.Collections.Generic.List<string> usedAbilities = new();
         public int[] nextAttackDamage = new int[2];
         public int[] playCheckMod = new int[2];
+        /// <summary>Attack uid that already received a Deflect this sequence.</summary>
+        public string deflectedAttackUid;
         public List<string> log = new();
         public List<GameAction> logActions = new();
     }

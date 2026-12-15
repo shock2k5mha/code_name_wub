@@ -164,11 +164,11 @@ namespace ProjectInfinity.Game
                         kind = AbilityKind.Enhance,
                         commitSelf = false,
                         deadlock = kw.deadlock,
-                        speed = name == "EX" ? 0 : 0,
+                        speed = 0,
                         damage = 0,
                         grant = name == "Powerful" ? EnhanceGrantType.Powerful : EnhanceGrantType.Ex,
                         responseAmount = kw.rating,
-                        text = $"{name}: Spend momentum for +{kw.rating} {(name == "Powerful" ? "damage" : "speed")} each.",
+                        text = $"{name}: Discard 1 or more momentum. This attack gets +{kw.rating} {(name == "Powerful" ? "damage" : "speed")} for each card discarded.",
                     });
                 }
             }
