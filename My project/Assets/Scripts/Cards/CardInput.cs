@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using ProjectInfinity.Game;
 
 namespace ProjectInfinity.Cards
 {
@@ -8,8 +9,12 @@ namespace ProjectInfinity.Cards
     public class CardInput : MonoBehaviour
     {
         public Camera eventCamera;
+        public float doubleClickSeconds = 0.35f;
+
         CardView _hovered;
         CardView _selected;
+        float _lastClickTime = -10f;
+        string _lastClickUid;
 
         public CardView Selected => _selected;
 
@@ -48,12 +53,25 @@ namespace ProjectInfinity.Cards
 
             if (mouse.leftButton.wasPressedThisFrame)
             {
+                bool doubleClick = hitCard != null
+                    && hitCard.InstanceUid == _lastClickUid
+                    && Time.unscaledTime - _lastClickTime <= doubleClickSeconds;
+
                 if (_selected != null && _selected != hitCard)
                     _selected.SetSelected(false);
 
                 _selected = hitCard;
                 if (_selected != null)
                     _selected.SetSelected(true);
+
+                _lastClickTime = Time.unscaledTime;
+                _lastClickUid = hitCard != null ? hitCard.InstanceUid : null;
+
+                if (doubleClick && _selected != null)
+                {
+                    var controller = FindAnyObjectByType<MatchController>();
+                    controller?.TryPlaySelected();
+                }
             }
         }
 

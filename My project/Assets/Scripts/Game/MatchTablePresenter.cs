@@ -17,8 +17,9 @@ namespace ProjectInfinity.Game
             Clear();
             if (tableRoot == null || state?.players == null) return;
 
-            PresentSide(state.players[0], "PlayerSide", faceHandUp: true);
-            PresentSide(state.players[1], "RivalSide", faceHandUp: false);
+            // Hotseat: only the active seat sees their hand face-up.
+            PresentSide(state.players[0], "PlayerSide", faceHandUp: state.active == Seat.First);
+            PresentSide(state.players[1], "RivalSide", faceHandUp: state.active == Seat.Second);
         }
 
         void PresentSide(PlayerState player, string sideName, bool faceHandUp)
@@ -89,11 +90,11 @@ namespace ProjectInfinity.Game
                 }
             }
 
-            // Hand fan
+            // Hand fan — pitched toward the 45° camera so faces read clearly
             int hn = player.hand.Count;
             if (hn > 0)
             {
-                float spacing = CardDimensions.Width * 1.05f;
+                float spacing = CardDimensions.Width * 1.08f;
                 float startX = -((hn - 1) * spacing) * 0.5f;
                 for (int i = 0; i < hn; i++)
                 {
@@ -101,9 +102,11 @@ namespace ProjectInfinity.Game
                     if (!CardCatalog.TryGet(inst.cardId, out var data)) continue;
                     var cv = Spawn(data, faceUp: faceHandUp, uid: inst.uid);
                     cv.transform.SetParent(side, false);
-                    float tilt = (i - (hn - 1) * 0.5f) * 3.5f;
-                    cv.transform.localPosition = new Vector3(startX + i * spacing, 0.06f, -0.72f);
-                    cv.transform.localRotation = Quaternion.Euler(8f, tilt, 0f);
+                    float tilt = (i - (hn - 1) * 0.5f) * 4f;
+                    // Pitch ~45° toward camera for the local player; rival stays flatter/backs
+                    float pitch = faceHandUp ? 42f : 12f;
+                    cv.transform.localPosition = new Vector3(startX + i * spacing, faceHandUp ? 0.12f : 0.06f, -0.78f);
+                    cv.transform.localRotation = Quaternion.Euler(pitch, tilt, 0f);
                     cv.RememberRestPose();
                 }
             }
@@ -120,7 +123,11 @@ namespace ProjectInfinity.Game
         void Clear()
         {
             foreach (var v in _views)
-                if (v != null) DestroyImmediate(v.gameObject);
+            {
+                if (v == null) continue;
+                if (Application.isPlaying) Destroy(v.gameObject);
+                else DestroyImmediate(v.gameObject);
+            }
             _views.Clear();
         }
     }

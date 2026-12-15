@@ -104,6 +104,18 @@ namespace ProjectInfinity.Game
             controller.bootstrap = this;
             if (controller.presenter == null)
                 controller.presenter = presenter;
+
+            if (FindAnyObjectByType<CardInput>() == null)
+            {
+                var inputGo = new GameObject("CardInput");
+                inputGo.AddComponent<CardInput>();
+            }
+            controller.cardInput = FindAnyObjectByType<CardInput>();
+
+            var camRig = GetComponent<MatchTableCamera>() ?? gameObject.AddComponent<MatchTableCamera>();
+            camRig.tableRoot = tableRoot;
+            camRig.targetCamera = Camera.main;
+            camRig.Frame();
         }
     }
 }

@@ -215,17 +215,21 @@ namespace ProjectInfinity.Game
             var active = state.players[(int)state.active];
             var rival = state.players[(int)GameEngine.Rival(state.active)];
             string check = state.check != null
-                ? $" CHECK {state.check.kind} {state.check.checkValue}/{state.check.difficulty}"
+                ? $" CHECK {state.check.kind} {state.check.checkValue}/{state.check.difficulty} (need {state.check.difficulty - state.check.checkValue} commit)"
                 : "";
             var nums = GameEngine.AttackNumbers(state);
             string attack = nums != null
                 ? $" ATK spd {nums.Value.speed} dmg {nums.Value.damage} {nums.Value.zone}"
                 : "";
+            string selected = "";
+            if (controller?.cardInput?.Selected?.Data != null)
+                selected = $"\nSelected: {controller.cardInput.Selected.Data.name} — Play Selected or double-click";
+            string hint = HintFor(state, active);
             _status.text =
                 $"Turn {state.turn} · {state.step} · Active {active.name} · Priority {state.players[(int)state.priority].name}\n" +
                 $"{active.name} HP {active.health}/{active.maxHealth}  hand {active.hand.Count}  stage {active.stage.Count}  pool {active.cardPool.Count}\n" +
                 $"{rival.name} HP {rival.health}/{rival.maxHealth}  hand {rival.hand.Count}  stage {rival.stage.Count}" +
-                check + attack;
+                check + attack + selected + "\n" + hint;
 
             var sb = new StringBuilder();
             int start = Mathf.Max(0, state.log.Count - 8);
@@ -290,6 +294,27 @@ namespace ProjectInfinity.Game
                 abilityId = e.ability.id,
                 uid = e.uid,
             });
+        }
+
+        static string HintFor(GameState state, PlayerState active)
+        {
+            if (state.check != null)
+                return "Pass the check with Commit Exact, or Fail Check (fails end combat).";
+            return state.step switch
+            {
+                Step.Mulligan => "Keep your hand (or mulligan later).",
+                Step.Ready => "Continue — ready foundations.",
+                Step.Draw => "Continue — draw up to hand size.",
+                Step.Combat when active.openingTurn =>
+                    "Opening turn: play foundations only, then End Combat. No attacks yet.",
+                Step.Combat => "Click a hand card, then Play Selected (or double-click). End Combat when done.",
+                Step.Enhance => "Use an enhance button or Pass. Both players must pass.",
+                Step.Block => "Skip Block, or select a blocker and Play Selected / double-click.",
+                Step.Over => state.winner.HasValue
+                    ? $"{state.players[(int)state.winner.Value].name} wins."
+                    : "Match over.",
+                _ => "",
+            };
         }
 
         static void SetActive(Button b, bool on)
