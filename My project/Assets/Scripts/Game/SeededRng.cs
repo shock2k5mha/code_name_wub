@@ -3,21 +3,21 @@ namespace ProjectInfinity.Game
     /// <summary>Deterministic RNG for lockstep / action-log replay (replaces Math.random).</summary>
     public sealed class SeededRng
     {
-        uint _state;
+        public uint State { get; private set; }
 
         public SeededRng(uint seed)
         {
-            _state = seed == 0 ? 0xA341316Cu : seed;
+            State = seed == 0 ? 0xA341316Cu : seed;
         }
 
         public uint NextUInt()
         {
             // xorshift32
-            uint x = _state;
+            uint x = State;
             x ^= x << 13;
             x ^= x >> 17;
             x ^= x << 5;
-            _state = x;
+            State = x;
             return x;
         }
 
@@ -25,11 +25,6 @@ namespace ProjectInfinity.Game
         {
             if (maxExclusive <= 0) return 0;
             return (int)(NextUInt() % (uint)maxExclusive);
-        }
-
-        public float NextFloat()
-        {
-            return (NextUInt() & 0xFFFFFF) / 16777216f;
         }
 
         public void Shuffle<T>(System.Collections.Generic.IList<T> list)

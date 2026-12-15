@@ -1,9 +1,6 @@
 namespace ProjectInfinity.Game
 {
-    /// <summary>
-    /// Action names mirror web/src/lib/game/engine.ts so Unity and the hub share a contract.
-    /// Full reducer port comes next; this is the wire/schema surface.
-    /// </summary>
+    /// <summary>Action names mirror web/src/lib/game/engine.ts.</summary>
     public enum GameActionType
     {
         Mulligan,
@@ -27,10 +24,12 @@ namespace ProjectInfinity.Game
     public class GameAction
     {
         public GameActionType type;
-        public string seat;       // "first" | "second"
-        public string cardId;     // optional
-        public int[] indices;     // mulligan / multi-select
-        public string targetId;   // optional
-        public int amount;        // momentum spend, etc.
+        public string seat;
+        public string cardId;
+        public string uid;
+        public string[] cardUids;
+        public string abilityId;
+        public string targetId;
+        public int amount;
     }
 }

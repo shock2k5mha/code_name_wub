@@ -57,13 +57,18 @@ namespace ProjectInfinity.Game
     {
         public PlayerState[] players = new PlayerState[2];
         public Seat active;
-        public int turn;
+        public int turn = 1;
         public Step step;
         public Seat priority;
         public bool passed;
         public uint seed;
-        public int nextUid;
-        public List<GameAction> log = new();
+        public uint rngState;
+        public int nextUid = 1;
+        public Seat mulliganSeat;
+        public bool firstPlayerMayMulliganAgain;
+        public Seat? winner;
+        public List<string> log = new();
+        public List<GameAction> logActions = new();
     }
 
     public static class MatchFactory
@@ -75,30 +80,34 @@ namespace ProjectInfinity.Game
             public string[] mainCardIds;
         }
 
-        /// <summary>
-        /// Mirrors web createGame setup: build decks, draw opening hands, mulligan step.
-        /// Full apply() reducer ports next; this gets a deterministic match started.
-        /// </summary>
+        /// <summary>Mirrors web createGame: shuffle decks, draw opening hands, mulligan step.</summary>
         public static GameState CreateGame(DeckLoad first, DeckLoad second, uint seed, Seat? firstSeat = null)
         {
             CardCatalog.EnsureLoaded();
             var rng = new SeededRng(seed);
 
+            Seat starter = firstSeat ?? (rng.NextInt(2) == 0 ? Seat.First : Seat.Second);
+
             var state = new GameState
             {
                 seed = seed,
-                nextUid = 1,
+                active = starter,
+                priority = starter,
+                mulliganSeat = starter,
                 turn = 1,
                 step = Step.Mulligan,
                 passed = false,
+                nextUid = 1,
             };
-
-            Seat starter = firstSeat ?? (rng.NextInt(2) == 0 ? Seat.First : Seat.Second);
-            state.active = starter;
-            state.priority = starter;
 
             state.players[0] = BuildPlayer(first, wentFirst: starter == Seat.First, rng, ref state.nextUid);
             state.players[1] = BuildPlayer(second, wentFirst: starter == Seat.Second, rng, ref state.nextUid);
+
+            GameEngine.DrawUp(state.players[0], rng);
+            GameEngine.DrawUp(state.players[1], rng);
+
+            state.rngState = rng.State;
+            state.log.Add("Both players draw their opening hands. Mulligan, starting with the first player.");
             return state;
         }
 
@@ -116,6 +125,8 @@ namespace ProjectInfinity.Game
                 maxHealth = character.hasVitality ? character.vitality : 25,
                 wentFirst = wentFirst,
                 openingTurn = true,
+                // First player starts with character already committed (TS makePlayer).
+                characterCommitted = wentFirst,
             };
 
             var main = new List<CardInstance>();
@@ -129,16 +140,7 @@ namespace ProjectInfinity.Game
             }
 
             rng.Shuffle(main);
-            player.deck = main;
-
-            int draw = player.handSize;
-            for (int i = 0; i < draw && player.deck.Count > 0; i++)
-            {
-                var top = player.deck[player.deck.Count - 1];
-                player.deck.RemoveAt(player.deck.Count - 1);
-                player.hand.Add(top);
-            }
-
+            player.deck = main; // index 0 = top
             return player;
         }
 

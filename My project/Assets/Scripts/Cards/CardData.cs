@@ -49,5 +49,8 @@ namespace ProjectInfinity.Cards
 
         public bool IsCharacter =>
             string.Equals(type, "character", StringComparison.OrdinalIgnoreCase);
+
+        public bool IsFoundation =>
+            string.Equals(type, "foundation", StringComparison.OrdinalIgnoreCase);
     }
 }
