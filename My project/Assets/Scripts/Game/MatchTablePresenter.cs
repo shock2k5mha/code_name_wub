@@ -1,0 +1,123 @@
+using System.Collections.Generic;
+using UnityEngine;
+using ProjectInfinity.Cards;
+using ProjectInfinity.Table;
+
+namespace ProjectInfinity.Game
+{
+    /// <summary>Pushes GameState zone contents onto PlayTable3D CardViews.</summary>
+    public class MatchTablePresenter : MonoBehaviour
+    {
+        public Transform tableRoot;
+
+        readonly List<CardView> _views = new();
+
+        public void Present(GameState state)
+        {
+            Clear();
+            if (tableRoot == null || state?.players == null) return;
+
+            PresentSide(state.players[0], "PlayerSide", faceHandUp: true);
+            PresentSide(state.players[1], "RivalSide", faceHandUp: false);
+        }
+
+        void PresentSide(PlayerState player, string sideName, bool faceHandUp)
+        {
+            var side = tableRoot.Find(sideName);
+            if (side == null) return;
+
+            var characterZone = side.Find("Character")?.GetComponent<ZoneMarker>();
+            var deckZone = side.Find("Deck")?.GetComponent<ZoneMarker>();
+            var discardZone = side.Find("Discard")?.GetComponent<ZoneMarker>();
+            var stageZone = side.Find("Stage")?.GetComponent<ZoneMarker>();
+            var poolZone = side.Find("CardPool")?.GetComponent<ZoneMarker>();
+
+            if (characterZone != null && CardCatalog.TryGet(player.characterId, out var character))
+            {
+                var cv = Spawn(character, faceUp: true);
+                cv.SnapToZone(characterZone);
+            }
+
+            // Deck stack (backs)
+            if (deckZone != null)
+            {
+                int show = Mathf.Min(8, player.deck.Count);
+                for (int i = 0; i < show; i++)
+                {
+                    if (!CardCatalog.TryGet(player.deck[player.deck.Count - 1 - i].cardId, out var data))
+                        continue;
+                    var cv = Spawn(data, faceUp: false);
+                    cv.SnapToZone(deckZone, new Vector3(0f, i * (CardDimensions.Thickness + 0.0008f), 0f));
+                }
+            }
+
+            if (discardZone != null && player.discard.Count > 0)
+            {
+                var top = player.discard[player.discard.Count - 1];
+                if (CardCatalog.TryGet(top.cardId, out var data))
+                {
+                    var cv = Spawn(data, faceUp: true);
+                    cv.SnapToZone(discardZone);
+                }
+            }
+
+            if (stageZone != null)
+            {
+                for (int i = 0; i < player.stage.Count; i++)
+                {
+                    if (!CardCatalog.TryGet(player.stage[i].cardId, out var data)) continue;
+                    var cv = Spawn(data, faceUp: true);
+                    float x = -0.35f + i * (CardDimensions.Width * 1.1f);
+                    cv.SnapToZone(stageZone, new Vector3(x, 0f, player.stage[i].committed ? 0.08f : 0f),
+                        yawDegrees: player.stage[i].committed ? 90f : 0f);
+                }
+            }
+
+            if (poolZone != null)
+            {
+                int n = player.cardPool.Count;
+                float spacing = CardDimensions.Width * 1.15f;
+                float startX = n <= 1 ? 0f : -((n - 1) * spacing) * 0.5f;
+                for (int i = 0; i < n; i++)
+                {
+                    if (!CardCatalog.TryGet(player.cardPool[i].cardId, out var data)) continue;
+                    var cv = Spawn(data, faceUp: true);
+                    cv.SnapToZone(poolZone, new Vector3(startX + i * spacing, 0f, 0f));
+                }
+            }
+
+            // Hand fan
+            int hn = player.hand.Count;
+            if (hn > 0)
+            {
+                float spacing = CardDimensions.Width * 1.05f;
+                float startX = -((hn - 1) * spacing) * 0.5f;
+                for (int i = 0; i < hn; i++)
+                {
+                    if (!CardCatalog.TryGet(player.hand[i].cardId, out var data)) continue;
+                    var cv = Spawn(data, faceUp: faceHandUp);
+                    cv.transform.SetParent(side, false);
+                    float tilt = (i - (hn - 1) * 0.5f) * 3.5f;
+                    cv.transform.localPosition = new Vector3(startX + i * spacing, 0.06f, -0.72f);
+                    cv.transform.localRotation = Quaternion.Euler(8f, tilt, 0f);
+                    cv.RememberRestPose();
+                }
+            }
+        }
+
+        CardView Spawn(CardData data, bool faceUp)
+        {
+            var go = CardFactory.CreateRuntime(data, faceUp);
+            var view = go.GetComponent<CardView>();
+            _views.Add(view);
+            return view;
+        }
+
+        void Clear()
+        {
+            foreach (var v in _views)
+                if (v != null) DestroyImmediate(v.gameObject);
+            _views.Clear();
+        }
+    }
+}
