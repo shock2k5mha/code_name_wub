@@ -4,15 +4,15 @@ namespace ProjectInfinity.Table
 {
     /// <summary>
     /// Builds a 3D play table matching the approved 2D wireframe proportions.
-    /// Board aspect is 24:35 (width:depth). Character height is 7/16 of Stage;
-    /// Deck/Discard match Character card size (5:7).
+    /// Board aspect is 48:35 (width:depth) — ~2× the original 24:35 width.
+    /// Character height is 7/16 of Stage; Deck/Discard match Character card size (5:7).
     /// Zone roots stay unscaled; mesh children carry size so nesting never warps pads.
     /// </summary>
     public static class PlayTable3DBuilder
     {
-        public const float BoardAspect = 24f / 35f;
+        public const float BoardAspect = 48f / 35f;
         public const float BoardDepth = 3.5f;
-        public const float BoardWidth = BoardDepth * BoardAspect; // 2.4
+        public const float BoardWidth = BoardDepth * BoardAspect; // 4.8
         public const float TableThickness = 0.08f;
         public const float PadThickness = 0.02f;
         public const float CardAspect = 5f / 7f; // width / height (depth on table)

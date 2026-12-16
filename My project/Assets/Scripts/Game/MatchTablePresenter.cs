@@ -33,6 +33,7 @@ namespace ProjectInfinity.Game
             var stageZone = side.Find("Stage")?.GetComponent<ZoneMarker>();
             var poolZone = side.Find("CardPool")?.GetComponent<ZoneMarker>();
 
+            // Rules: starting character is in play; stage/pool/discard start empty.
             if (characterZone != null && CardCatalog.TryGet(player.characterId, out var character))
             {
                 var cv = Spawn(character, faceUp: true, uid: "character:" + player.characterId);
@@ -63,23 +64,27 @@ namespace ProjectInfinity.Game
                 }
             }
 
-            if (stageZone != null)
+            if (stageZone != null && player.stage.Count > 0)
             {
-                for (int i = 0; i < player.stage.Count; i++)
+                float zoneW = ZoneWidth(stageZone);
+                int n = player.stage.Count;
+                float spacing = Mathf.Min(CardDimensions.Width * 1.2f, zoneW / Mathf.Max(1, n + 0.5f));
+                float startX = n <= 1 ? 0f : -((n - 1) * spacing) * 0.5f;
+                for (int i = 0; i < n; i++)
                 {
                     var inst = player.stage[i];
                     if (!CardCatalog.TryGet(inst.cardId, out var data)) continue;
                     var cv = Spawn(data, faceUp: true, uid: inst.uid);
-                    float x = -0.35f + i * (CardDimensions.Width * 1.1f);
-                    cv.SnapToZone(stageZone, new Vector3(x, 0f, inst.committed ? 0.08f : 0f),
+                    cv.SnapToZone(stageZone, new Vector3(startX + i * spacing, 0f, inst.committed ? 0.08f : 0f),
                         yawDegrees: inst.committed ? 90f : 0f);
                 }
             }
 
-            if (poolZone != null)
+            if (poolZone != null && player.cardPool.Count > 0)
             {
                 int n = player.cardPool.Count;
-                float spacing = CardDimensions.Width * 1.15f;
+                float zoneW = ZoneWidth(poolZone);
+                float spacing = Mathf.Min(CardDimensions.Width * 1.2f, zoneW / Mathf.Max(1, n + 0.5f));
                 float startX = n <= 1 ? 0f : -((n - 1) * spacing) * 0.5f;
                 for (int i = 0; i < n; i++)
                 {
@@ -90,11 +95,12 @@ namespace ProjectInfinity.Game
                 }
             }
 
-            // Hand fan — pitched toward the 45° camera so faces read clearly
+            // Hand fan — just off the near rim so it does not sit on the stage
             int hn = player.hand.Count;
             if (hn > 0)
             {
-                float spacing = CardDimensions.Width * 1.08f;
+                float sideWidth = PlayTable3DBuilder.BoardWidth * 0.92f;
+                float spacing = Mathf.Min(CardDimensions.Width * 1.12f, sideWidth / Mathf.Max(1, hn + 0.25f));
                 float startX = -((hn - 1) * spacing) * 0.5f;
                 for (int i = 0; i < hn; i++)
                 {
@@ -102,14 +108,23 @@ namespace ProjectInfinity.Game
                     if (!CardCatalog.TryGet(inst.cardId, out var data)) continue;
                     var cv = Spawn(data, faceUp: faceHandUp, uid: inst.uid);
                     cv.transform.SetParent(side, false);
-                    float tilt = (i - (hn - 1) * 0.5f) * 4f;
-                    // Pitch ~45° toward camera for the local player; rival stays flatter/backs
+                    float tilt = (i - (hn - 1) * 0.5f) * 3.5f;
                     float pitch = faceHandUp ? 42f : 12f;
-                    cv.transform.localPosition = new Vector3(startX + i * spacing, faceHandUp ? 0.12f : 0.06f, -0.78f);
+                    cv.transform.localPosition = new Vector3(
+                        startX + i * spacing,
+                        faceHandUp ? 0.14f : 0.06f,
+                        -0.95f);
                     cv.transform.localRotation = Quaternion.Euler(pitch, tilt, 0f);
                     cv.RememberRestPose();
                 }
             }
+        }
+
+        static float ZoneWidth(ZoneMarker zone)
+        {
+            if (zone == null) return PlayTable3DBuilder.BoardWidth * 0.5f;
+            var col = zone.GetComponent<BoxCollider>();
+            return col != null ? col.size.x : PlayTable3DBuilder.BoardWidth * 0.5f;
         }
 
         CardView Spawn(CardData data, bool faceUp, string uid)
@@ -125,10 +140,19 @@ namespace ProjectInfinity.Game
             foreach (var v in _views)
             {
                 if (v == null) continue;
-                if (Application.isPlaying) Destroy(v.gameObject);
-                else DestroyImmediate(v.gameObject);
+                // DestroyImmediate so Present can re-spawn without stacking deferred Destroy leftovers.
+                DestroyImmediate(v.gameObject);
             }
             _views.Clear();
+
+            // Strip any orphan demo / leftover CardViews under the table.
+            if (tableRoot == null) return;
+            var orphans = tableRoot.GetComponentsInChildren<CardView>(true);
+            foreach (var orphan in orphans)
+            {
+                if (orphan != null)
+                    DestroyImmediate(orphan.gameObject);
+            }
         }
     }
 }

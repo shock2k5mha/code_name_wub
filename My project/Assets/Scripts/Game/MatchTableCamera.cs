@@ -15,8 +15,10 @@ namespace ProjectInfinity.Game
         [Tooltip("Horizontal field of view.")]
         public float fieldOfView = 32f;
         [Tooltip("Extra padding around the board when framing (1 = tight).")]
-        public float framingPadding = 0.95f;
-        public Vector3 lookAtOffset = new Vector3(0f, 0f, -0.15f);
+        public float framingPadding = 1.05f;
+        public Vector3 lookAtOffset = new Vector3(0f, 0f, -0.2f);
+        [Tooltip("Field of view when the board is wider than deep (landscape framing).")]
+        public float wideFieldOfView = 40f;
 
         void Start()
         {
@@ -38,15 +40,15 @@ namespace ProjectInfinity.Game
             Vector3 lookAt = tableRoot != null ? tableRoot.position : Vector3.zero;
             lookAt += lookAtOffset;
 
-            float boardDiag = Mathf.Sqrt(
-                PlayTable3DBuilder.BoardWidth * PlayTable3DBuilder.BoardWidth +
-                PlayTable3DBuilder.BoardDepth * PlayTable3DBuilder.BoardDepth);
-            float halfExtent = boardDiag * 0.5f * framingPadding;
-
-            float fovRad = fieldOfView * Mathf.Deg2Rad;
-            float distance = halfExtent / Mathf.Tan(fovRad * 0.5f);
+            // Prefer framing by board width so the wider mat fits the viewport.
+            float useFov = PlayTable3DBuilder.BoardWidth >= PlayTable3DBuilder.BoardDepth
+                ? wideFieldOfView
+                : fieldOfView;
+            float halfWidth = PlayTable3DBuilder.BoardWidth * 0.5f * framingPadding;
+            float fovRad = useFov * Mathf.Deg2Rad;
+            float distance = halfWidth / (Mathf.Tan(fovRad * 0.5f) * Mathf.Cos(elevationDegrees * Mathf.Deg2Rad));
             // Slight pull-back so HUD doesn't cover the near hand
-            distance *= 1.05f;
+            distance *= 1.08f;
 
             float elev = elevationDegrees * Mathf.Deg2Rad;
             // From player side (−Z), raised and looking toward table center
@@ -56,7 +58,7 @@ namespace ProjectInfinity.Game
                 -Mathf.Cos(elev) * distance);
 
             targetCamera.orthographic = false;
-            targetCamera.fieldOfView = fieldOfView;
+            targetCamera.fieldOfView = useFov;
             targetCamera.nearClipPlane = 0.05f;
             targetCamera.farClipPlane = 50f;
             targetCamera.transform.position = lookAt + offset;

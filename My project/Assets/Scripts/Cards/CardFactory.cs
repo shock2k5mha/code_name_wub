@@ -40,23 +40,6 @@ namespace ProjectInfinity.Cards
                 faceMat,
                 backMat);
 
-            // Name label (readable before art loads)
-            var label = new GameObject("Name");
-            label.transform.SetParent(face.transform, false);
-            label.transform.localPosition = new Vector3(0f, 0.51f, -0.35f);
-            label.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            label.transform.localScale = new Vector3(
-                0.12f / CardDimensions.Width,
-                0.12f / CardDimensions.Height,
-                0.12f / CardDimensions.Thickness);
-            var tm = label.AddComponent<TextMesh>();
-            tm.text = "";
-            tm.fontSize = 32;
-            tm.characterSize = 0.08f;
-            tm.anchor = TextAnchor.MiddleCenter;
-            tm.alignment = TextAlignment.Center;
-            tm.color = new Color(0.95f, 0.95f, 0.97f, 0.9f);
-
             return root;
         }
 

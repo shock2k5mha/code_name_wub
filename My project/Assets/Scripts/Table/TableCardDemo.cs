@@ -14,7 +14,7 @@ namespace ProjectInfinity.Table
         public int handCount = 5;
         public int poolCount = 3;
         public int deckVisible = 8;
-        public bool loadOnStart = true;
+        public bool loadOnStart = false;
 
         readonly List<CardView> _spawned = new();
 
@@ -155,18 +155,9 @@ namespace ProjectInfinity.Table
         CardView Spawn(CardData data, bool faceUp)
         {
             var go = CardFactory.CreateRuntime(data, faceUp);
-            // Update name label
-            var tm = go.GetComponentInChildren<TextMesh>();
-            if (tm != null) tm.text = faceUp && data != null ? Truncate(data.name, 18) : "";
             var view = go.GetComponent<CardView>();
             _spawned.Add(view);
             return view;
-        }
-
-        static string Truncate(string s, int max)
-        {
-            if (string.IsNullOrEmpty(s) || s.Length <= max) return s;
-            return s.Substring(0, max - 1) + "…";
         }
 
         void ClearSpawned()

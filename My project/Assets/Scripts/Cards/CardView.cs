@@ -31,10 +31,6 @@ namespace ProjectInfinity.Cards
             gameObject.name = data != null ? $"Card_{data.id}" : "Card";
             SetFaceUp(faceUp);
 
-            var label = GetComponentInChildren<TextMesh>();
-            if (label != null)
-                label.text = faceUp && data != null ? Truncate(data.name, 18) : "";
-
             if (data != null && !string.IsNullOrEmpty(data.imageUrl) && faceUp)
             {
                 var cached = CardImageCache.Instance.TryLoadCached(data.imageUrl);
@@ -129,12 +125,6 @@ namespace ProjectInfinity.Cards
         {
             if (mat.HasProperty(BaseMapId)) mat.SetTexture(BaseMapId, tex);
             if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
-        }
-
-        static string Truncate(string s, int max)
-        {
-            if (string.IsNullOrEmpty(s) || s.Length <= max) return s;
-            return s.Substring(0, max - 1) + "…";
         }
     }
 }

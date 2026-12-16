@@ -29,11 +29,16 @@ namespace ProjectInfinity.Game
         public void Rebuild()
         {
             CardCatalog.EnsureLoaded();
-            if (tableRoot == null)
+
+            // Demo cards must not sit on the board when a real match boots.
+            foreach (var demo in FindObjectsByType<TableCardDemo>())
             {
-                var t = GameObject.Find("PlayTable3D");
-                if (t != null) tableRoot = t.transform;
+                demo.loadOnStart = false;
+                demo.enabled = false;
+                DestroyImmediate(demo);
             }
+
+            EnsureFreshTable();
 
             var characters = CardCatalog.OfType("character").Take(2).ToList();
             if (characters.Count < 2)
@@ -116,6 +121,27 @@ namespace ProjectInfinity.Game
             camRig.tableRoot = tableRoot;
             camRig.targetCamera = Camera.main;
             camRig.Frame();
+        }
+
+        void EnsureFreshTable()
+        {
+            // Always rebuild so BoardWidth / zone layout changes apply immediately.
+            Transform parent = tableRoot != null ? tableRoot.parent : null;
+            if (tableRoot != null)
+            {
+                DestroyImmediate(tableRoot.gameObject);
+                tableRoot = null;
+            }
+
+            var stale = GameObject.Find("PlayTable3D");
+            while (stale != null)
+            {
+                DestroyImmediate(stale);
+                stale = GameObject.Find("PlayTable3D");
+            }
+
+            var built = PlayTable3DBuilder.Build(parent);
+            tableRoot = built.transform;
         }
     }
 }
