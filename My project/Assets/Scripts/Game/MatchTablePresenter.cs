@@ -95,12 +95,15 @@ namespace ProjectInfinity.Game
                 }
             }
 
-            // Hand fan — just off the near rim so it does not sit on the stage
+            // Hand fan — just off the near rim so it does not sit on the stage.
+            // Use most of the side width so cards sit side-by-side on the wider mat.
             int hn = player.hand.Count;
             if (hn > 0)
             {
-                float sideWidth = PlayTable3DBuilder.BoardWidth * 0.92f;
-                float spacing = Mathf.Min(CardDimensions.Width * 1.12f, sideWidth / Mathf.Max(1, hn + 0.25f));
+                float sideWidth = PlayTable3DBuilder.BoardWidth * 0.88f;
+                float spacing = hn <= 1
+                    ? 0f
+                    : Mathf.Max(CardDimensions.Width * 1.15f, sideWidth / (hn + 0.5f));
                 float startX = -((hn - 1) * spacing) * 0.5f;
                 for (int i = 0; i < hn; i++)
                 {
@@ -108,7 +111,7 @@ namespace ProjectInfinity.Game
                     if (!CardCatalog.TryGet(inst.cardId, out var data)) continue;
                     var cv = Spawn(data, faceUp: faceHandUp, uid: inst.uid);
                     cv.transform.SetParent(side, false);
-                    float tilt = (i - (hn - 1) * 0.5f) * 3.5f;
+                    float tilt = (i - (hn - 1) * 0.5f) * 2.5f;
                     float pitch = faceHandUp ? 42f : 12f;
                     cv.transform.localPosition = new Vector3(
                         startX + i * spacing,

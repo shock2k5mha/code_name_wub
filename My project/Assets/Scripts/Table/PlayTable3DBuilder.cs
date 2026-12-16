@@ -77,7 +77,7 @@ namespace ProjectInfinity.Table
                 new Vector3(0f, 0f, poolZ),
                 new Vector3(sw * 0.98f, PadThickness, poolH * 0.92f),
                 new Color(0.15f, 0.16f, 0.18f, 1f),
-                showLabel: true);
+                showLabel: false);
 
             // Stage band metrics (match approved 2D: stage occupies y 0..0.58 of side)
             float stageH = StageYMax * sd;
