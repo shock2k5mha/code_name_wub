@@ -1,0 +1,20 @@
+---
+description: Unity-first client rules and rebuild hold after the playtable wipe
+alwaysApply: true
+---
+
+# Unity architecture
+
+- Build the playable client in Unity first. Keep the web hub secondary.
+- The Unity project is `My project/`. `SampleScene` stays the empty URP sample until Kevin gives a new brief.
+- Do not recreate the wiped PlayTable3D table, card prefabs, C# match loop, camera rig, or HUD from memory.
+- Do not invent table layout, zones, camera angle, or HUD placement. Use the approved design from the new brief.
+- Prefer official UniVersus setup and rules over demo placement. A match starts with character, deck, and hand only.
+- Prefer correctness over speed. Verify Unity play-mode behavior before calling table work done.
+
+## Examples
+
+```text
+BAD:  Rebuild the old 3D mat because SampleScene looks empty.
+GOOD: Leave SampleScene empty and wait for the new brief.
+```
