@@ -182,8 +182,8 @@ export function CardLibrary() {
         {filtered.length !== cards.length ? ` · ${cards.length} in the catalog` : ""}
       </p>
 
-      <div className="mt-6 flex flex-col items-stretch gap-3 lg:flex-row lg:items-start">
-      <div className="grid min-w-0 flex-1 gap-3 rounded-xl border border-white/10 bg-white/5 p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-6 rounded-xl border border-white/10 bg-white/5 p-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="flex flex-col gap-1 text-xs uppercase tracking-wide text-zinc-400 sm:col-span-2 lg:col-span-4">
           Card name
           <input
@@ -265,8 +265,8 @@ export function CardLibrary() {
           onMatch={setKeywordMatch}
         />
       </div>
-      <div className="flex shrink-0 gap-2 lg:flex-col">
-        <p className="self-center text-xs uppercase tracking-wide text-zinc-400 lg:self-start">Sort</p>
+      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/10 pt-4">
+        <p className="text-xs uppercase tracking-wide text-zinc-400">Sort</p>
         <SortButton active={sort === "set"} onClick={() => setSort("set")}>
           Set number
         </SortButton>
@@ -287,7 +287,7 @@ export function CardLibrary() {
               <button
                 type="button"
                 onClick={() => setSelected(card)}
-                className="w-full rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+                className="group w-full rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
               >
                 <figure>
                   {/* Preview is hosted by UVS Ultra; we only store the URL. */}
@@ -295,7 +295,7 @@ export function CardLibrary() {
                   <img
                     src={card.imageUrl}
                     alt=""
-                    className="aspect-[5/7] w-full rounded-lg bg-black/40 object-contain"
+                    className="aspect-[5/7] w-full rounded-lg bg-black/40 object-contain group-hover:outline group-hover:outline-2 group-hover:outline-amber-300"
                   />
                   <figcaption className="mt-2 text-sm text-zinc-200">
                     {card.name}

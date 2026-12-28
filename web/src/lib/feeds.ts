@@ -13,6 +13,8 @@ export type FeedItem = {
   detail: string;
   href: string;
   source: string;
+  /** First photo, or a video thumbnail, when the post has one. */
+  imageUrl?: string;
 };
 
 const NEWS_PAGE = "https://uvsgames.com/all-news/";
@@ -77,6 +79,7 @@ const SNAPSHOT_POSTS: FeedItem[] = [
     detail: "Oct 9, 2026 · @UniVersusCCG",
     href: "https://x.com/UniVersusCCG/status/2108579665770082662",
     source: "@UniVersusCCG",
+    imageUrl: "https://pbs.twimg.com/media/HUMuB_AXoAA2ZiL.jpg?name=large",
   },
   {
     id: "kodansha",
@@ -84,6 +87,7 @@ const SNAPSHOT_POSTS: FeedItem[] = [
     detail: "@UniVersusCCG",
     href: "https://x.com/UniVersusCCG/status/2109723145615659485",
     source: "@UniVersusCCG",
+    imageUrl: "https://pbs.twimg.com/media/HUc-AQEW4AAN9LX.jpg?name=large",
   },
   {
     id: "roadmap",
@@ -91,6 +95,7 @@ const SNAPSHOT_POSTS: FeedItem[] = [
     detail: "Jul 29, 2026 · @UniVersusCCG",
     href: "https://x.com/UniVersusCCG/status/2082496802410967174",
     source: "@UniVersusCCG",
+    imageUrl: "https://pbs.twimg.com/ext_tw_video_thumb/2082496678251118593/pu/img/ctAurM1ueQmWfXrK.jpg",
   },
 ];
 
@@ -133,6 +138,30 @@ async function liveNews(): Promise<FeedItem[] | null> {
   }
 }
 
+/** Photo or video thumbnail for an X status. The snapshot image is the fallback. */
+async function postImage(item: FeedItem): Promise<string | undefined> {
+  const status = item.href.match(/x\.com\/([^/]+)\/status\/(\d+)/);
+  if (!status) {
+    return item.imageUrl;
+  }
+  try {
+    const response = await fetch(`https://api.fxtwitter.com/${status[1]}/status/${status[2]}`, {
+      headers: { "User-Agent": "ProjectInfinity/1.0", Accept: "application/json" },
+      next: { revalidate: 3600 },
+    });
+    if (!response.ok) {
+      return item.imageUrl;
+    }
+    const body = (await response.json()) as {
+      tweet?: { media?: { photos?: { url?: string }[]; videos?: { thumbnail_url?: string }[] } };
+    };
+    const photo = body.tweet?.media?.photos?.[0]?.url?.replace("name=orig", "name=large");
+    return photo || body.tweet?.media?.videos?.[0]?.thumbnail_url || item.imageUrl;
+  } catch {
+    return item.imageUrl;
+  }
+}
+
 export async function loadFeeds(): Promise<{ news: FeedItem[]; tournaments: FeedItem[] }> {
   const articles = (await liveNews()) ?? SNAPSHOT_NEWS;
   const posts = SNAPSHOT_POSTS;
@@ -150,7 +179,12 @@ export async function loadFeeds(): Promise<{ news: FeedItem[]; tournaments: Feed
     ...articles,
     ...posts.filter((item) => !tournamentText(item)),
   ];
-  const tournaments = [...posts.filter(tournamentText), ...creatorNote];
+  const tournaments = await Promise.all(
+    [...posts.filter(tournamentText), ...creatorNote].map(async (item) => ({
+      ...item,
+      imageUrl: await postImage(item),
+    })),
+  );
   return { news, tournaments };
 }
 
