@@ -2,8 +2,9 @@
  * Construction checks for the builder's live checklist.
  * This is not a full Universus rules engine. It only checks:
  * one starting character, 60+ cards in the main deck, at most 4 copies
- * of a card across main + sideboard, a sideboard of 0 or 10, and every
- * card sharing the deck's primary symbol.
+ * of a card across main + sideboard, a sideboard of 0 or 10, every
+ * card sharing the deck's primary symbol, and a printed difficulty on
+ * every main deck and side deck card.
  * The builder does not edit the sideboard yet. That editor is planned;
  * these checks already expect a sideboard of 0 or 10.
  */
@@ -77,6 +78,7 @@ export function checkDeckLegality(deck: DeckPayload): LegalityCheck[] {
   const symbolOffenders = symbolReady
     ? listed.filter((card) => !sharesPrimary(card.id, primary))
     : [];
+  const missingDifficulty = listed.filter((card) => typeof card.difficulty !== "number");
 
   const characterOk = Boolean(character && character.type === "character");
   const characterHasSymbol = Boolean(
@@ -122,6 +124,15 @@ export function checkDeckLegality(deck: DeckPayload): LegalityCheck[] {
       label: `Sideboard 0 or ${SIDEBOARD_SIZE}`,
       ok: sideCount === 0 || sideCount === SIDEBOARD_SIZE,
       detail: `${sideCount} cards`,
+    },
+    {
+      id: "difficulty",
+      label: "Printed difficulty",
+      ok: missingDifficulty.length === 0,
+      detail:
+        missingDifficulty.length === 0
+          ? "Every main deck and side deck card has a printed difficulty."
+          : missingDifficulty.map((card) => card.name).join(", "),
     },
     {
       id: "symbols",

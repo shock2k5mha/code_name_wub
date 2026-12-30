@@ -40,8 +40,12 @@ namespace ProjectInfinity.EditorTools
             play.ResetMatch();
             phase.ResetMatch();
 
-            if (TablePlayerDeck.MainDeckHasCharacter())
-                throw new System.Exception("Standard Format main deck contains a character card.");
+            if (!TablePlayerDeck.MainDeckIsLegal())
+                throw new System.Exception("Standard Format main deck contains a card without a printed difficulty.");
+            if (TableFormat.Current.DeckCardAllowed("aot01-001"))
+                throw new System.Exception("A card without a printed difficulty was allowed in a Standard deck.");
+            if (!TableFormat.Current.DeckCardAllowed("cb02-001"))
+                throw new System.Exception("A character with a printed difficulty was rejected from a Standard deck.");
             if (GameObject.Find("PlayerMomentum") == null || GameObject.Find("RivalMomentum") == null)
                 throw new System.Exception("Momentum zones are missing.");
             AssertShuffled(draw.PlayerOrder, "Player");

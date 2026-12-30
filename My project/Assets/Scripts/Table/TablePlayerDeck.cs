@@ -29,13 +29,19 @@ namespace ProjectInfinity.Table
             "gdz01-124", "gdz01-124", "gdz01-124", "gdz01-124",
         };
 
-        public static bool MainDeckHasCharacter()
+        public static bool MainDeckIsLegal()
         {
-            foreach (var id in CardIds)
+            return DeckCardsAreLegal(CardIds);
+        }
+
+        public static bool DeckCardsAreLegal(string[] cardIds)
+        {
+            if (cardIds == null) return true;
+            foreach (var id in cardIds)
             {
-                if (!TableFormat.Current.MainDeckAllows(id)) return true;
+                if (!TableFormat.Current.DeckCardAllowed(id)) return false;
             }
-            return false;
+            return true;
         }
 
         public static string ImageUrl(string cardId)

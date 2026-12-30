@@ -20,8 +20,8 @@ namespace ProjectInfinity.Table
             rival = null;
             playerSerial = 0;
             rivalSerial = 0;
-            if (TablePlayerDeck.MainDeckHasCharacter())
-                Debug.LogError("Standard Format does not allow character cards in the main deck.");
+            if (!TablePlayerDeck.MainDeckIsLegal())
+                Debug.LogError("Standard Format requires a printed difficulty on every main deck and side deck card.");
             playerDeck = new System.Collections.Generic.List<string>(ShuffledDeck());
             rivalDeck = new System.Collections.Generic.List<string>(ShuffledDeck());
         }

@@ -28,19 +28,22 @@ namespace ProjectInfinity.Table
     {
         public string Name { get; }
 
-        /// <summary>Standard Format keeps the starting character out of the 60-card main deck.</summary>
-        public bool AllowCharacterInMainDeck { get; }
+        /// <summary>
+        /// Standard Format: a card needs a printed difficulty to be in the main deck or side deck.
+        /// The starting character is separate and is not part of either deck.
+        /// </summary>
+        public bool RequirePrintedDifficulty { get; }
 
         public TableFormatRules(string name)
         {
             Name = name;
-            AllowCharacterInMainDeck = false;
+            RequirePrintedDifficulty = true;
         }
 
-        public bool MainDeckAllows(string cardId)
+        public bool DeckCardAllowed(string cardId)
         {
-            if (AllowCharacterInMainDeck) return true;
-            return TableCardCatalog.TypeOf(cardId) != "character";
+            if (!RequirePrintedDifficulty) return true;
+            return TableCardCatalog.HasPrintedDifficulty(cardId);
         }
 
         /// <summary>
@@ -48,7 +51,6 @@ namespace ProjectInfinity.Table
         /// An attack that dealt damage may go to momentum. Attacks are handled later,
         /// so those attacks discard until that choice exists.
         /// Actions and other cards that do not build discard.
-        /// Character cards are not legal in a Standard main deck.
         /// </summary>
         public TableClearDestination Destination(string cardId, bool dealtDamage)
         {
