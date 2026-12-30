@@ -113,6 +113,8 @@ namespace ProjectInfinity.Table
             if (tag == null) tag = top.gameObject.AddComponent<TableCardTag>();
             tag.CardId = cardId;
             tag.Side = side;
+            tag.CardType = TableCardCatalog.TypeOf(cardId);
+            tag.DealtDamage = false;
             AddFace(top.gameObject, cardId);
 
             UpdateDeckCount(stack.transform, side, deck.Count);

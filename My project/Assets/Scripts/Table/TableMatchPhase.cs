@@ -45,6 +45,8 @@ namespace ProjectInfinity.Table
         readonly HashSet<Transform> rivalMulligan = new HashSet<Transform>();
         bool skippedFirstReview;
         bool extraDrawStarted;
+        bool clearingPool;
+        string clearingSide;
 
         public bool CanAdvance
         {
@@ -63,16 +65,16 @@ namespace ProjectInfinity.Table
         {
             get
             {
-                if (setup == Setup.Opening) return "Opening Hands";
+                if (setup == Setup.Opening) return TableFormat.CurrentName + " · Opening Hands";
                 if (setup == Setup.PlayerMulligan || setup == Setup.PlayerRedraw)
-                    return "Player · Mulligan entire hand?";
+                    return TableFormat.CurrentName + " · Player · Mulligan entire hand?";
                 if (setup == Setup.RivalMulligan || setup == Setup.RivalRedraw)
-                    return "Rival · Choose cards to mulligan";
-                if (setup == Setup.RivalReview) return "Rival · Review a card?";
-                if (setup == Setup.RivalExtraDraw) return "Rival · Extra Draw";
-                if (Current == Step.Combat) return ActiveSide + " · Combat Phase";
-                if (Current == Step.End) return ActiveSide + " · End Phase";
-                return ActiveSide + " · Start Phase · " + Current + " Step";
+                    return TableFormat.CurrentName + " · Rival · Choose cards to mulligan";
+                if (setup == Setup.RivalReview) return TableFormat.CurrentName + " · Rival · Review a card?";
+                if (setup == Setup.RivalExtraDraw) return TableFormat.CurrentName + " · Rival · Extra Draw";
+                if (Current == Step.Combat) return TableFormat.CurrentName + " · " + ActiveSide + " · Combat Phase";
+                if (Current == Step.End) return TableFormat.CurrentName + " · " + ActiveSide + " · End Phase";
+                return TableFormat.CurrentName + " · " + ActiveSide + " · Start Phase · " + Current + " Step";
             }
         }
 
@@ -89,6 +91,8 @@ namespace ProjectInfinity.Table
             rivalMulligan.Clear();
             skippedFirstReview = false;
             extraDrawStarted = false;
+            clearingPool = false;
+            clearingSide = null;
             RefreshLabel();
         }
 
@@ -117,7 +121,12 @@ namespace ProjectInfinity.Table
             }
             else if (Current == Step.Review) Current = Step.Draw;
             else if (Current == Step.Draw) BeginDrawStep();
-            else if (Current == Step.Combat) Current = Step.End;
+            else if (Current == Step.Combat)
+            {
+                Current = Step.End;
+                clearingPool = true;
+                clearingSide = ActiveSide;
+            }
         }
 
         public bool HandleClick(Transform hit)
@@ -225,6 +234,19 @@ namespace ProjectInfinity.Table
             }
 
             if (Current != Step.End) return;
+
+            if (clearingPool)
+            {
+                if (play != null && play.Busy) return;
+                if (play != null && play.ClearRightmost(clearingSide)) return;
+                if (clearingSide == ActiveSide)
+                {
+                    clearingSide = ActiveSide == "Player" ? "Rival" : "Player";
+                    return;
+                }
+                clearingPool = false;
+                clearingSide = null;
+            }
 
             ActiveSide = ActiveSide == "Player" ? "Rival" : "Player";
             if (ActiveSide == "Player") TurnNumber++;

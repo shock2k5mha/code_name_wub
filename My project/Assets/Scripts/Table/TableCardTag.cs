@@ -7,5 +7,7 @@ namespace ProjectInfinity.Table
     {
         public string CardId;
         public string Side;
+        public string CardType;
+        public bool DealtDamage;
     }
 }

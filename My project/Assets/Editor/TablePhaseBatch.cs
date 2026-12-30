@@ -127,15 +127,27 @@ namespace ProjectInfinity.EditorTools
             phase.Advance();
             if (phase.Current != TableMatchPhase.Step.End)
                 throw new System.Exception("Combat Phase did not advance to End Phase.");
-            phase.TickPhase();
+            if (phase.Label.IndexOf(TableFormat.StandardName, System.StringComparison.Ordinal) < 0)
+                throw new System.Exception("The current format is not marked as Standard.");
+            var played = first.GetComponent<TableCardTag>();
+            string playedId = played != null ? played.CardId : null;
+            string playedType = TableCardCatalog.TypeOf(playedId);
+            SettleEndPhase(draw, play, phase);
+            if (play.PoolCount("Player") != 0 || play.PoolCount("Rival") != 0)
+                throw new System.Exception("End Phase left cards in a card pool.");
+            bool builds = playedType == "foundation" || playedType == "asset" || playedType == "backup";
+            if (builds && play.StageCount("Player") != 1)
+                throw new System.Exception("A Standard foundation did not build to the stage.");
+            if (!builds && play.StageCount("Player") != 0)
+                throw new System.Exception("A card that should discard was built to the stage.");
             if (phase.ActiveSide != "Rival" || phase.Current != TableMatchPhase.Step.Ready)
                 throw new System.Exception("End Phase did not pass the turn to the rival.");
+            phase.RefreshLabel();
+            Capture("Temp/phase-end.png");
             Debug.Log("Phase check hand foundations=" + foundations + " attacks=" + attacks
                 + " first=" + draw.PlayerOrder[draw.PlayerOrder.Length - 1]);
 
             TableBlockoutBuilder.Build();
-            EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
-            EditorSceneManager.SaveOpenScenes();
         }
 
         static void AssertShuffled(string[] order, string side)
@@ -190,6 +202,21 @@ namespace ProjectInfinity.EditorTools
                 if (phase.Current == TableMatchPhase.Step.Combat && !draw.Busy) return;
             }
             throw new System.Exception("Draw Step did not finish.");
+        }
+
+        static void SettleEndPhase(TableDrawController draw, TablePlayController play, TableMatchPhase phase)
+        {
+            const float step = 1f / 60f;
+            for (int guard = 0; guard < 4000; guard++)
+            {
+                phase.TickPhase();
+                draw.TickSide("Player", step);
+                draw.TickSide("Rival", step);
+                play.TickMoves(step);
+                if (phase.Current == TableMatchPhase.Step.Ready && phase.ActiveSide == "Rival" && !play.Busy)
+                    return;
+            }
+            throw new System.Exception("End Phase did not finish clearing the card pools.");
         }
 
         static void Settle(TablePlayController play)
