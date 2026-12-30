@@ -20,6 +20,8 @@ namespace ProjectInfinity.Table
             rival = null;
             playerSerial = 0;
             rivalSerial = 0;
+            if (!TablePlayerDeck.MainDeckIsLegal())
+                Debug.LogError("Standard Format requires a printed difficulty on every main deck and side deck card.");
             playerDeck = new System.Collections.Generic.List<string>(ShuffledDeck());
             rivalDeck = new System.Collections.Generic.List<string>(ShuffledDeck());
         }
@@ -113,6 +115,8 @@ namespace ProjectInfinity.Table
             if (tag == null) tag = top.gameObject.AddComponent<TableCardTag>();
             tag.CardId = cardId;
             tag.Side = side;
+            tag.CardType = TableCardCatalog.TypeOf(cardId);
+            tag.DealtDamage = false;
             AddFace(top.gameObject, cardId);
 
             UpdateDeckCount(stack.transform, side, deck.Count);
