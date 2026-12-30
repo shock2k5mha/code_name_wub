@@ -34,3 +34,6 @@
 
 sysinfo.txt
 crashlytics-build.properties
+
+# Local sign-in reminder. Do not commit.
+login.local.txt

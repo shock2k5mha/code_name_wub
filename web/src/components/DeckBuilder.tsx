@@ -932,7 +932,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 function Blowup({ preview }: { preview: Preview }) {
-  const width = 256;
+  const width = 384;
   const height = Math.round((width * 7) / 5);
   const drawerWidth = 288;
   let left = Math.min(preview.x + 16, window.innerWidth - width - 8);
@@ -946,7 +946,7 @@ function Blowup({ preview }: { preview: Preview }) {
     }
   }
   return (
-    <div className="pointer-events-none fixed z-50 w-64" style={{ left, top }}>
+    <div className="pointer-events-none fixed z-50 w-96" style={{ left, top }}>
       <CardImage card={preview.card} />
     </div>
   );

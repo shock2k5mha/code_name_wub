@@ -1,0 +1,9 @@
+# Project Infinity guard rails
+
+- Unity client first. The playable game lives in `My project/`. Web stays secondary.
+- Follow `.cursor/rules/unity-architecture.mdc` for Unity table, scene, and rebuild rules.
+- Do not rebuild the wiped PlayTable3D table, HUD, card prefabs, or C# match loop until Kevin gives a new brief.
+- Do not invent table layout, zones, camera, or HUD placement. Use the approved design from the brief.
+- Prefer official UniVersus setup and rules. A match starts with character, deck, and hand only.
+- Prefer correctness over speed. Verify the change in the running client before calling it done.
+- Do not commit secrets. `login.local.txt` stays local.

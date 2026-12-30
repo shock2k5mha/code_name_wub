@@ -54,7 +54,7 @@ async function Home() {
         </Link>
       </div>
 
-      <div className="mt-8 grid gap-4 lg:grid-cols-2">
+      <div className="mt-8 grid gap-4 md:grid-cols-2">
         <RevolvingPane
           kicker="News"
           title="Releases and updates"
