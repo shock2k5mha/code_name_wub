@@ -40,6 +40,10 @@ namespace ProjectInfinity.EditorTools
             play.ResetMatch();
             phase.ResetMatch();
 
+            if (TablePlayerDeck.MainDeckHasCharacter())
+                throw new System.Exception("Standard Format main deck contains a character card.");
+            if (GameObject.Find("PlayerMomentum") == null || GameObject.Find("RivalMomentum") == null)
+                throw new System.Exception("Momentum zones are missing.");
             AssertShuffled(draw.PlayerOrder, "Player");
             AssertShuffled(draw.RivalOrder, "Rival");
             SettleSetupDraws(draw, play, phase);

@@ -29,6 +29,15 @@ namespace ProjectInfinity.Table
             "gdz01-124", "gdz01-124", "gdz01-124", "gdz01-124",
         };
 
+        public static bool MainDeckHasCharacter()
+        {
+            foreach (var id in CardIds)
+            {
+                if (!TableFormat.Current.MainDeckAllows(id)) return true;
+            }
+            return false;
+        }
+
         public static string ImageUrl(string cardId)
         {
             // gdz01-058 -> https://uvsultra.online/images/extensions/gdz01/058-preview.jpg

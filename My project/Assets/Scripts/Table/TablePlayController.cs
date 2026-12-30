@@ -138,13 +138,13 @@ namespace ProjectInfinity.Table
             var tag = card.GetComponent<TableCardTag>();
             string cardId = tag != null ? tag.CardId : null;
             bool dealtDamage = tag != null && tag.DealtDamage;
-            var destination = TableFormat.Current.Destination(cardId, TablePlayerDeck.CharacterId, dealtDamage);
+            var destination = TableFormat.Current.Destination(cardId, dealtDamage);
             if (destination == TableClearDestination.Stage)
                 BuildToStage(side, card);
             else
                 SendToDiscard(side, card);
-            // Momentum is a Standard Format choice for an attack that dealt damage.
-            // The approved table has no momentum zone yet, and attacks do not deal damage yet.
+            // Momentum is a separate zone beside the character.
+            // Attacks that deal damage will use it later.
 
             ReflowPool(side, null);
             return true;

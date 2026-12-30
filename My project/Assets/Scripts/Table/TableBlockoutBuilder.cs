@@ -78,12 +78,24 @@ namespace ProjectInfinity.Table
             tm.color = TableBlockoutLayout.LineColor;
             if (narrow)
             {
-                // Cards fill these zones, so the name sits just outside the card.
-                float outside = rival ? size.z * 0.5f + 0.16f : -size.z * 0.5f - 0.16f;
-                label.transform.localPosition = new Vector3(0f, 0.02f, outside);
-                tm.characterSize = 0.045f;
-                tm.anchor = TextAnchor.MiddleCenter;
-                tm.alignment = TextAlignment.Center;
+                // Momentum sits beside the character, so its name stays inside its own box.
+                if (text.EndsWith("Momentum"))
+                {
+                    float inset = rival ? size.z * 0.5f - 0.12f : -size.z * 0.5f + 0.12f;
+                    label.transform.localPosition = new Vector3(0f, 0.02f, inset);
+                    tm.characterSize = 0.035f;
+                    tm.anchor = TextAnchor.MiddleCenter;
+                    tm.alignment = TextAlignment.Center;
+                }
+                else
+                {
+                    // Cards fill these zones, so the name sits just outside the card.
+                    float outside = rival ? size.z * 0.5f + 0.16f : -size.z * 0.5f - 0.16f;
+                    label.transform.localPosition = new Vector3(0f, 0.02f, outside);
+                    tm.characterSize = 0.045f;
+                    tm.anchor = TextAnchor.MiddleCenter;
+                    tm.alignment = TextAlignment.Center;
+                }
             }
             else
             {
