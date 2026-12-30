@@ -68,16 +68,14 @@ namespace ProjectInfinity.EditorTools
             if (draw.DeckCount("Player") != TableBlockoutLayout.DeckSize - TablePlayerDeck.HandSize)
                 throw new System.Exception("Player mulligan did not return cards to the deck.");
 
-            phase.KeepSetupChoice();
             if (phase.Label.IndexOf("Rival", System.StringComparison.Ordinal) < 0)
-                throw new System.Exception("Keeping the opening hand did not pass to the rival mulligan.");
-            phase.KeepSetupChoice();
+                throw new System.Exception("Player mulligan did not pass to the rival mulligan.");
             phase.KeepSetupChoice();
             SettleSetupDraws(draw, play, phase);
-            if (phase.InSetup)
-                throw new System.Exception("Setup did not finish after the rival extra draw.");
-            if (TableDrawController.HandCount("Rival") != TablePlayerDeck.HandSize + 1)
-                throw new System.Exception("Second player did not draw the extra card.");
+            if (phase.InSetup || !phase.CanAdvance)
+                throw new System.Exception("Setup did not finish after the rival mulligan.");
+            if (TableDrawController.HandCount("Rival") != TablePlayerDeck.HandSize)
+                throw new System.Exception("Second player reviewed or drew before the first turn.");
 
             phase.RefreshLabel();
             var phaseLabel = GameObject.Find("PhaseLabel");
@@ -93,7 +91,7 @@ namespace ProjectInfinity.EditorTools
             if (phase.Current != TableMatchPhase.Step.Draw)
                 throw new System.Exception("First Review Step was not skipped.");
             phase.Advance();
-            SettleDrawStep(draw, phase);
+            SettleDrawStep(draw, play, phase);
             if (phase.Current != TableMatchPhase.Step.Combat)
                 throw new System.Exception("Draw Step did not reach Combat Phase.");
             if (TableDrawController.HandCount("Player") != TablePlayerDeck.HandSize)
@@ -113,19 +111,10 @@ namespace ProjectInfinity.EditorTools
                     attacks++;
             }
 
-            Transform first = null;
-            var table = GameObject.Find(TableBlockoutBuilder.RootName);
-            if (table != null)
-            {
-                foreach (Transform child in table.transform)
-                {
-                    if (child.name.StartsWith("PlayerHandCard"))
-                    {
-                        first = child;
-                        break;
-                    }
-                }
-            }
+            Transform attack = FindHandCard("Player", "attack");
+            if (attack != null && (phase.CanPlayCard(attack) || play.Play(attack)))
+                throw new System.Exception("An attack was played on turn 1.");
+            Transform first = FindPlayableHandCard("Player");
             if (first == null || !play.Play(first))
                 throw new System.Exception("Could not play a hand card during Combat Phase.");
             Settle(play);
@@ -140,7 +129,7 @@ namespace ProjectInfinity.EditorTools
             var played = first.GetComponent<TableCardTag>();
             string playedId = played != null ? played.CardId : null;
             string playedType = TableCardCatalog.TypeOf(playedId);
-            SettleEndPhase(draw, play, phase);
+            SettleEndPhase(draw, play, phase, "Rival");
             if (play.PoolCount("Player") != 0 || play.PoolCount("Rival") != 0)
                 throw new System.Exception("End Phase left cards in a card pool.");
             bool builds = playedType == "foundation" || playedType == "asset" || playedType == "backup";
@@ -150,12 +139,91 @@ namespace ProjectInfinity.EditorTools
                 throw new System.Exception("A card that should discard was built to the stage.");
             if (phase.ActiveSide != "Rival" || phase.Current != TableMatchPhase.Step.Ready)
                 throw new System.Exception("End Phase did not pass the turn to the rival.");
+            if (phase.TurnNumber != 1)
+                throw new System.Exception("The turn number advanced before the second player's first turn.");
+
+            phase.Advance();
+            if (phase.Current != TableMatchPhase.Step.Review)
+                throw new System.Exception("Second player did not reach the Review Step.");
+            phase.Advance();
+            if (phase.Current != TableMatchPhase.Step.Review)
+                throw new System.Exception("Second player skipped the first Review Step.");
+            Transform rivalReview = FindHandCard("Rival", null);
+            int rivalHandBeforeReview = TableDrawController.HandCount("Rival");
+            if (rivalReview == null || !phase.HandleClick(rivalReview))
+                throw new System.Exception("Second player could not review a hand card.");
+            if (phase.Current != TableMatchPhase.Step.Draw)
+                throw new System.Exception("Review did not advance to the Draw Step.");
+            if (TableDrawController.HandCount("Rival") != rivalHandBeforeReview - 1)
+                throw new System.Exception("Review did not send the card to the discard pile.");
+            if (rivalReview.name.IndexOf("DiscardCard", System.StringComparison.Ordinal) < 0)
+                throw new System.Exception("Reviewed card was not discarded.");
+
+            SettleMoves(play);
+            phase.Advance();
+            SettleDrawStep(draw, play, phase);
+            if (phase.Current != TableMatchPhase.Step.Combat)
+                throw new System.Exception("Second player Draw Step did not reach Combat Phase.");
+            if (TableDrawController.HandCount("Rival") != TablePlayerDeck.HandSize + 1)
+                throw new System.Exception("Second player did not draw back to hand size plus the extra card.");
+            Transform rivalAttack = FindHandCard("Rival", "attack");
+            if (rivalAttack != null && (phase.CanPlayCard(rivalAttack) || play.Play(rivalAttack)))
+                throw new System.Exception("An attack was played on the second player's first turn.");
+
+            phase.Advance();
+            SettleEndPhase(draw, play, phase, "Player");
+            if (phase.ActiveSide != "Player" || phase.Current != TableMatchPhase.Step.Ready || phase.TurnNumber != 2)
+                throw new System.Exception("Second player's turn did not pass back to the first player.");
+
+            phase.Advance();
+            if (phase.Current != TableMatchPhase.Step.Review)
+                throw new System.Exception("Review Step was skipped after turn 1.");
+            Transform playerReview = FindHandCard("Player", null);
+            int playerHandBeforeReview = TableDrawController.HandCount("Player");
+            if (playerReview == null || !phase.HandleClick(playerReview))
+                throw new System.Exception("Could not review a hand card after turn 1.");
+            if (phase.Current != TableMatchPhase.Step.Draw)
+                throw new System.Exception("Review after turn 1 did not advance to the Draw Step.");
+            if (TableDrawController.HandCount("Player") != playerHandBeforeReview - 1)
+                throw new System.Exception("Review after turn 1 did not discard the chosen card.");
+
             phase.RefreshLabel();
             Capture("Temp/phase-end.png");
             Debug.Log("Phase check hand foundations=" + foundations + " attacks=" + attacks
                 + " first=" + draw.PlayerOrder[draw.PlayerOrder.Length - 1]);
 
             TableBlockoutBuilder.Build();
+        }
+
+        static Transform FindHandCard(string side, string cardType)
+        {
+            var table = GameObject.Find(TableBlockoutBuilder.RootName);
+            if (table == null) return null;
+            foreach (Transform child in table.transform)
+            {
+                if (!child.name.StartsWith(side + "HandCard")) continue;
+                if (cardType == null) return child;
+                var tag = child.GetComponent<TableCardTag>();
+                string type = tag != null ? tag.CardType : null;
+                if (string.IsNullOrEmpty(type) && tag != null) type = TableCardCatalog.TypeOf(tag.CardId);
+                if (type == cardType) return child;
+            }
+            return null;
+        }
+
+        static Transform FindPlayableHandCard(string side)
+        {
+            var table = GameObject.Find(TableBlockoutBuilder.RootName);
+            if (table == null) return null;
+            foreach (Transform child in table.transform)
+            {
+                if (!child.name.StartsWith(side + "HandCard")) continue;
+                var tag = child.GetComponent<TableCardTag>();
+                string type = tag != null ? tag.CardType : null;
+                if (string.IsNullOrEmpty(type) && tag != null) type = TableCardCatalog.TypeOf(tag.CardId);
+                if (type != "attack") return child;
+            }
+            return null;
         }
 
         static void AssertShuffled(string[] order, string side)
@@ -185,8 +253,8 @@ namespace ProjectInfinity.EditorTools
                 draw.TickSide("Player", step);
                 draw.TickSide("Rival", step);
                 if (play != null) play.TickMoves(step);
-                if (!phase.InSetup) return;
-                if (phase.WaitingForChoice && !draw.Busy) return;
+                if (!phase.InSetup && (play == null || !play.Busy)) return;
+                if (phase.WaitingForChoice && !draw.Busy && (play == null || !play.Busy)) return;
             }
             throw new System.Exception("Setup draws did not finish. setupWait=" + phase.WaitingForChoice
                 + " inSetup=" + phase.InSetup
@@ -199,20 +267,22 @@ namespace ProjectInfinity.EditorTools
                 + " playBusy=" + (play != null && play.Busy));
         }
 
-        static void SettleDrawStep(TableDrawController draw, TableMatchPhase phase)
+        static void SettleDrawStep(TableDrawController draw, TablePlayController play, TableMatchPhase phase)
         {
             const float step = 1f / 60f;
             for (int guard = 0; guard < 2000; guard++)
             {
+                if (phase.Current == TableMatchPhase.Step.Draw && phase.CanAdvance) phase.Advance();
                 phase.TickPhase();
                 draw.TickSide("Player", step);
                 draw.TickSide("Rival", step);
-                if (phase.Current == TableMatchPhase.Step.Combat && !draw.Busy) return;
+                if (play != null) play.TickMoves(step);
+                if (phase.Current == TableMatchPhase.Step.Combat && !draw.Busy && (play == null || !play.Busy)) return;
             }
             throw new System.Exception("Draw Step did not finish.");
         }
 
-        static void SettleEndPhase(TableDrawController draw, TablePlayController play, TableMatchPhase phase)
+        static void SettleEndPhase(TableDrawController draw, TablePlayController play, TableMatchPhase phase, string nextSide)
         {
             const float step = 1f / 60f;
             for (int guard = 0; guard < 4000; guard++)
@@ -221,7 +291,7 @@ namespace ProjectInfinity.EditorTools
                 draw.TickSide("Player", step);
                 draw.TickSide("Rival", step);
                 play.TickMoves(step);
-                if (phase.Current == TableMatchPhase.Step.Ready && phase.ActiveSide == "Rival" && !play.Busy)
+                if (phase.Current == TableMatchPhase.Step.Ready && phase.ActiveSide == nextSide && !play.Busy)
                     return;
             }
             throw new System.Exception("End Phase did not finish clearing the card pools.");
@@ -231,6 +301,14 @@ namespace ProjectInfinity.EditorTools
         {
             const float step = 1f / 60f;
             while (!play.TickMoves(step)) { }
+        }
+
+        static void SettleMoves(TablePlayController play)
+        {
+            if (play == null) return;
+            const float step = 1f / 60f;
+            for (int guard = 0; guard < 2000 && play.Busy; guard++)
+                play.TickMoves(step);
         }
 
         static void Capture(string relativePath)

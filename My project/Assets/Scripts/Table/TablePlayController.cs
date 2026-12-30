@@ -62,6 +62,9 @@ namespace ProjectInfinity.Table
             else if (card.name.StartsWith("RivalHandCard")) side = "Rival";
             else return false;
 
+            var phase = GetComponent<TableMatchPhase>();
+            if (phase != null && !phase.CanPlayCard(card)) return false;
+
             var pool = side == "Player" ? playerPool : rivalPool;
             card.name = side + "PoolCard" + pool.Count.ToString("00");
             pool.Add(card);
@@ -107,7 +110,7 @@ namespace ProjectInfinity.Table
             if (phase != null && phase.HandleClick(card)) return;
 
             string side = card.name.StartsWith("Rival") ? "Rival" : "Player";
-            if (phase != null && card.name.Contains("HandCard") && !phase.CanPlayFromHand(side))
+            if (phase != null && card.name.Contains("HandCard") && !phase.CanPlayCard(card))
                 return;
             Play(card);
         }

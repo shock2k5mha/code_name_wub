@@ -6,7 +6,8 @@ namespace ProjectInfinity.Table
 {
     /// <summary>
     /// Opening setup, then turn flow: Start Phase steps, Combat Phase, then End Phase.
-    /// The bottom player goes first. The first player's first Review Step is skipped.
+    /// The bottom player goes first. Turn 1 skips Review, and attacks cannot be played on turn 1.
+    /// The second player reviews on the Review Step of that player's first turn and draws 1 extra on the Draw Step.
     /// </summary>
     public class TableMatchPhase : MonoBehaviour
     {
@@ -26,8 +27,6 @@ namespace ProjectInfinity.Table
             PlayerRedraw,
             RivalMulligan,
             RivalRedraw,
-            RivalReview,
-            RivalExtraDraw,
             Done
         }
 
@@ -35,7 +34,7 @@ namespace ProjectInfinity.Table
         public Step Current { get; private set; } = Step.Ready;
         public int TurnNumber { get; private set; } = 1;
         public bool InSetup => setup != Setup.Done;
-        public bool WaitingForChoice => setup == Setup.PlayerMulligan || setup == Setup.RivalMulligan || setup == Setup.RivalReview;
+        public bool WaitingForChoice => setup == Setup.PlayerMulligan || setup == Setup.RivalMulligan;
 
         Setup setup = Setup.Opening;
         int drawsLeft;
@@ -44,7 +43,7 @@ namespace ProjectInfinity.Table
         string redrawSide;
         readonly HashSet<Transform> rivalMulligan = new HashSet<Transform>();
         bool skippedFirstReview;
-        bool extraDrawStarted;
+        bool rivalFirstDraw;
         bool clearingPool;
         string clearingSide;
 
@@ -70,8 +69,7 @@ namespace ProjectInfinity.Table
                     return TableFormat.CurrentName + " · Player · Mulligan entire hand?";
                 if (setup == Setup.RivalMulligan || setup == Setup.RivalRedraw)
                     return TableFormat.CurrentName + " · Rival · Choose cards to mulligan";
-                if (setup == Setup.RivalReview) return TableFormat.CurrentName + " · Rival · Review a card?";
-                if (setup == Setup.RivalExtraDraw) return TableFormat.CurrentName + " · Rival · Extra Draw";
+                if (Current == Step.Review) return TableFormat.CurrentName + " · " + ActiveSide + " · Start Phase · Review Step";
                 if (Current == Step.Combat) return TableFormat.CurrentName + " · " + ActiveSide + " · Combat Phase";
                 if (Current == Step.End) return TableFormat.CurrentName + " · " + ActiveSide + " · End Phase";
                 return TableFormat.CurrentName + " · " + ActiveSide + " · Start Phase · " + Current + " Step";
@@ -90,7 +88,7 @@ namespace ProjectInfinity.Table
             redrawSide = null;
             rivalMulligan.Clear();
             skippedFirstReview = false;
-            extraDrawStarted = false;
+            rivalFirstDraw = false;
             clearingPool = false;
             clearingSide = null;
             RefreshLabel();
@@ -99,6 +97,24 @@ namespace ProjectInfinity.Table
         public bool CanPlayFromHand(string side)
         {
             return !InSetup && Current == Step.Combat && side == ActiveSide;
+        }
+
+        public bool CanPlayCard(Transform card)
+        {
+            if (card == null) return false;
+            string side = card.name.StartsWith("Rival") ? "Rival" : "Player";
+            if (!CanPlayFromHand(side) || !card.name.Contains("HandCard")) return false;
+            if (TurnNumber != 1) return true;
+            var tag = card.GetComponent<TableCardTag>();
+            string cardType = tag != null && !string.IsNullOrEmpty(tag.CardType)
+                ? tag.CardType
+                : TableCardCatalog.TypeOf(tag != null ? tag.CardId : null);
+            return cardType != "attack";
+        }
+
+        public bool CanReview
+        {
+            get { return !InSetup && Current == Step.Review; }
         }
 
         public void Advance()
@@ -119,7 +135,12 @@ namespace ProjectInfinity.Table
                 }
                 else Current = Step.Review;
             }
-            else if (Current == Step.Review) Current = Step.Draw;
+            else if (Current == Step.Review)
+            {
+                // The second player's first Review Step waits for a hand card.
+                if (ActiveSide == "Rival" && TurnNumber == 1) return;
+                Current = Step.Draw;
+            }
             else if (Current == Step.Draw) BeginDrawStep();
             else if (Current == Step.Combat)
             {
@@ -132,7 +153,15 @@ namespace ProjectInfinity.Table
         public bool HandleClick(Transform hit)
         {
             if (hit == null) return false;
-            if (!InSetup) return hit.name.StartsWith("PhaseChoice");
+            if (!InSetup)
+            {
+                if (CanReview && hit.name.StartsWith(ActiveSide + "HandCard"))
+                {
+                    ReviewHandCard(hit);
+                    return true;
+                }
+                return hit.name.StartsWith("PhaseChoice");
+            }
 
             if (hit.name == "PhaseChoiceKeep")
             {
@@ -155,11 +184,6 @@ namespace ProjectInfinity.Table
                 ToggleRivalMulligan(hit);
                 return true;
             }
-            if (setup == Setup.RivalReview && hit.name.StartsWith("RivalHandCard"))
-            {
-                ReviewRivalCard(hit);
-                return true;
-            }
             return true;
         }
 
@@ -169,9 +193,8 @@ namespace ProjectInfinity.Table
             else if (setup == Setup.RivalMulligan)
             {
                 ClearRivalMarks();
-                setup = Setup.RivalReview;
+                FinishSetup();
             }
-            else if (setup == Setup.RivalReview) setup = Setup.RivalExtraDraw;
             RefreshLabel();
         }
 
@@ -190,20 +213,30 @@ namespace ProjectInfinity.Table
             {
                 redrawLeft = ReturnSelectedRival();
                 redrawSide = "Rival";
-                setup = redrawLeft > 0 ? Setup.RivalRedraw : Setup.RivalReview;
+                setup = redrawLeft > 0 ? Setup.RivalRedraw : Setup.Done;
+                if (setup == Setup.Done) FinishSetup();
             }
             RefreshLabel();
         }
 
-        public void ReviewRivalCard(Transform card)
+        public void ReviewHandCard(Transform card)
         {
-            if (setup != Setup.RivalReview || card == null) return;
+            if (!CanReview || card == null) return;
+            if (!card.name.StartsWith(ActiveSide + "HandCard")) return;
             var draw = GetComponent<TableDrawController>();
-            if (draw == null || !draw.DiscardFromHand(card)) return;
+            if (draw == null || draw.Busy || !draw.DiscardFromHand(card)) return;
             var play = GetComponent<TablePlayController>();
-            if (play != null) play.ReflowHandNow("Rival");
-            setup = Setup.RivalExtraDraw;
+            if (play != null) play.ReflowHandNow(ActiveSide);
+            Current = Step.Draw;
             RefreshLabel();
+        }
+
+        void FinishSetup()
+        {
+            setup = Setup.Done;
+            ActiveSide = "Player";
+            Current = Step.Ready;
+            TurnNumber = 1;
         }
 
         /// <summary>Advances setup and the phase clock. Used by the editor capture.</summary>
@@ -285,23 +318,11 @@ namespace ProjectInfinity.Table
                     if (draw.Draw(redrawSide)) redrawLeft--;
                     return;
                 }
-                setup = setup == Setup.PlayerRedraw ? Setup.RivalMulligan : Setup.RivalReview;
+                if (setup == Setup.PlayerRedraw) setup = Setup.RivalMulligan;
+                else FinishSetup();
                 var play = GetComponent<TablePlayController>();
                 if (play != null) play.ReflowHandNow(redrawSide);
                 return;
-            }
-
-            if (setup == Setup.RivalExtraDraw)
-            {
-                if (!extraDrawStarted)
-                {
-                    if (draw.Draw("Rival")) extraDrawStarted = true;
-                    return;
-                }
-                setup = Setup.Done;
-                ActiveSide = "Player";
-                Current = Step.Ready;
-                TurnNumber = 1;
             }
         }
 
@@ -393,8 +414,7 @@ namespace ProjectInfinity.Table
         {
             bool playerAsk = setup == Setup.PlayerMulligan;
             bool rivalAsk = setup == Setup.RivalMulligan;
-            bool reviewAsk = setup == Setup.RivalReview;
-            SetChoice(root, "PhaseChoiceKeep", playerAsk || rivalAsk || reviewAsk, playerAsk || rivalAsk ? "Keep" : "Skip", -1.3f);
+            SetChoice(root, "PhaseChoiceKeep", playerAsk || rivalAsk, "Keep", -1.3f);
             SetChoice(root, "PhaseChoiceMulligan", playerAsk, "Mulligan", 1.3f);
             SetChoice(root, "PhaseChoiceDone", rivalAsk, "Done", 1.3f);
         }
@@ -428,6 +448,11 @@ namespace ProjectInfinity.Table
         {
             int missing = TablePlayerDeck.HandSize - TableDrawController.HandCount(ActiveSide);
             drawsLeft = Mathf.Max(0, missing);
+            if (ActiveSide == "Rival" && TurnNumber == 1 && !rivalFirstDraw)
+            {
+                rivalFirstDraw = true;
+                drawsLeft += 1;
+            }
             drawingStep = true;
             if (drawsLeft == 0)
             {
